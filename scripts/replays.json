@@ -1,0 +1,10 @@
+[
+  { "id": "indoor-fix", "sample": "indoor", "prompt": "fix this dark, orange indoor shot", "follow": ["a little warmer, keep it cosy"] },
+  { "id": "street-90s", "sample": "street", "prompt": "make it look like a 90s film photo", "follow": ["less grain, warmer"] },
+  { "id": "lake-teal", "sample": "landscape", "prompt": "cinematic and moody, teal shadows", "follow": ["more contrast, darker sky"] },
+  { "id": "statue-face", "sample": "portrait", "prompt": "bring out the face, soften the background", "follow": ["stronger blur"] },
+  { "id": "night-bw", "sample": "night", "prompt": "make it a black-and-white street photo, gritty", "follow": ["more grain"] },
+  { "id": "udon-bright", "sample": "food", "prompt": "warm, bright, appetising magazine shot", "follow": ["less saturated"] },
+  { "id": "harbour-polaroid", "sample": "travel", "prompt": "faded polaroid from a summer holiday", "follow": ["more light leak"] },
+  { "id": "dog-dreamy", "sample": "pet", "prompt": "soft dreamy pastel look", "follow": ["a bit sharper"] }
+]
