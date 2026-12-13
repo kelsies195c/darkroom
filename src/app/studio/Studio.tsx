@@ -1,0 +1,994 @@
+"use client";
+
+// The studio: the photo (hero), the rack the model composed for the look, the prompt, the film strip of history,
+// and My looks. The model is called only from ask(); every knob, undo, preset and batch runs locally.
+
+import { Renderer } from "@openuidev/react-lang";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { normalizeRecipe, type Op } from "@/engine/ops";
+import { Pipeline } from "@/engine/pipeline";
+import { computeStats, contextText, type ImageStats } from "@/engine/stats";
+import { ACCEPT, decodeFile, decodeUrl, download, exportImage, fitBitmap } from "@/lib/image";
+import { loadPresets, makePreset, presetsFromFile, presetsToFile, savePresets, type Preset } from "@/lib/presets";
+import { OfflineError, generate, replayFetcher, type Recording } from "@/rack/generate";
+import { HostContext, type Host } from "@/rack/host";
+import { library } from "@/rack/library";
+import { bakeState, evaluateProgram, fallbackRack, patchedStates } from "@/rack/program";
+import { SAMPLES, sampleById, type Sample } from "@/data/samples";
+import REPLAYS from "@/data/replays.json";
+import { Batch } from "./Batch";
+import { ProgramView } from "./ProgramView";
+import { Icon } from "./Icon";
+
+type Replay = { id: string; sample: string; prompt: string; chunks: [number, string][]; follow?: Recording[] };
+const replays = REPLAYS as unknown as Replay[];
+
+type Photo = { id: string; name: string; full: ImageBitmap; preview: ImageBitmap; sample?: string };
+type Source = "live" | "replay" | "preset" | "fallback";
+type Look = { key: number; program: string; source: Source; ms?: number; retried?: boolean; replayId?: string; note?: string };
+type Snap = { program: string | null; state: Record<string, unknown>; key: number };
+type Entry = { id: number; label: string; kind: "start" | "ask" | "follow" | "control" | "look" | "undo"; snap: Snap; thumb?: string };
+type Toast = { text: string; tone?: "ok" | "warn" } | null;
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+const PREVIEW_EDGE = 2048;
+const STATS_EDGE = 220;
+
+// a tiny external store for the live $state (the program view and the counters read it without re-rendering the studio)
+function createStateStore() {
+  let state: Record<string, unknown> = {};
+  const subs = new Set<() => void>();
+  return {
+    get: () => state,
+    set(next: Record<string, unknown>) {
+      state = next;
+      subs.forEach((f) => f());
+    },
+    subscribe(f: () => void) {
+      subs.add(f);
+      return () => subs.delete(f);
+    },
+  };
+}
+
+export default function Studio() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const promptRef = useRef<HTMLInputElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const importRef = useRef<HTMLInputElement>(null);
+  const pipeRef = useRef<Pipeline | null>(null);
+  const opsRef = useRef<Op[]>([]);
+  const titleRef = useRef("");
+  const wipeRef = useRef(0);
+  const holdRef = useRef(false);
+  const wipeSetter = useRef<((v: number) => void) | null>(null);
+  const statsRef = useRef<ImageStats | null>(null);
+  const statsSubs = useRef(new Set<() => void>());
+  const contextRef = useRef<{ text: string; stats: ImageStats } | null>(null);
+  const frameTimes = useRef<number[]>([]);
+  const stateStore = useMemo(createStateStore, []);
+  const abortRef = useRef<AbortController | null>(null);
+  const keyRef = useRef(1);
+
+  const [photo, setPhoto] = useState<Photo | null>(null);
+  const [look, setLook] = useState<Look | null>(null);
+  const [stream, setStream] = useState<string | null>(null);
+  const [restore, setRestore] = useState<Record<string, unknown> | undefined>(undefined);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [spot, setSpot] = useState<Set<string>>(new Set());
+  const [entering, setEntering] = useState(false);
+  const [history, setHistory] = useState<Entry[]>([]);
+  const [cursor, setCursor] = useState(0);
+  const [presets, setPresets] = useState<Preset[]>([]);
+  const [calls, setCalls] = useState(0);
+  const [live, setLive] = useState<boolean | null>(null);
+  const [toast, setToast] = useState<Toast>(null);
+  const [tab, setTab] = useState<"rack" | "program">("rack");
+  const [developing, setDeveloping] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportFmt, setExportFmt] = useState<"image/jpeg" | "image/png">("image/jpeg");
+  const [exportStrip, setExportStrip] = useState(false);
+  const [photosOpen, setPhotosOpen] = useState(false);
+  const [batchFor, setBatchFor] = useState<Preset | null>(null);
+  const [sheet, setSheet] = useState<"peek" | "half" | "full">("half");
+  const [wipe, setWipeUi] = useState(0);
+  const [prompt, setPrompt] = useState("");
+  const [hint, setHint] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [drop, setDrop] = useState(false);
+  const reducedMotion = useSyncExternalStore(
+    (f) => {
+      const m = window.matchMedia("(prefers-reduced-motion: reduce)");
+      m.addEventListener("change", f);
+      return () => m.removeEventListener("change", f);
+    },
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,
+  );
+
+  const flash = useCallback((text: string, tone: "ok" | "warn" = "ok") => {
+    setToast({ text, tone });
+    window.clearTimeout((flash as unknown as { t?: number }).t);
+    (flash as unknown as { t?: number }).t = window.setTimeout(() => setToast(null), 3600);
+  }, []);
+
+  // ------------------------------------------------------------------------------------------------------------
+  // Rendering
+
+  const raf = useRef(0);
+  const statsTimer = useRef(0);
+  const fit = useRef({ w: 0, h: 0 });
+
+  const updateStats = useCallback(() => {
+    const p = pipeRef.current;
+    const src = p?.sourceSize;
+    if (!p || !src) return;
+    const out = p.outputSize(opsRef.current);
+    const s = Math.min(1, STATS_EDGE / Math.max(out.w, out.h));
+    p.render(opsRef.current, { offscreen: true, width: Math.max(1, Math.round(out.w * s)), height: Math.max(1, Math.round(out.h * s)) });
+    statsRef.current = computeStats(p.readPixels(), out.w, out.h);
+    statsSubs.current.forEach((f) => f());
+  }, []);
+
+  const draw = useCallback(() => {
+    raf.current = 0;
+    const p = pipeRef.current;
+    const stage = stageRef.current;
+    const canvas = canvasRef.current;
+    if (!p || !stage || !canvas || !p.sourceSize) return;
+    const t0 = performance.now();
+    const out = p.outputSize(opsRef.current);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const box = stage.getBoundingClientRect();
+    const scale = Math.min(box.width / out.w, box.height / out.h);
+    const cssW = Math.max(1, Math.floor(out.w * scale));
+    const cssH = Math.max(1, Math.floor(out.h * scale));
+    if (fit.current.w !== cssW || fit.current.h !== cssH) {
+      canvas.style.width = `${cssW}px`;
+      canvas.style.height = `${cssH}px`;
+      fit.current = { w: cssW, h: cssH };
+    }
+    const pw = Math.min(out.w, Math.round(cssW * dpr));
+    const ph = Math.min(out.h, Math.round(cssH * dpr));
+    p.render(opsRef.current, { width: pw, height: ph, split: holdRef.current ? 1 : wipeRef.current });
+    const dt = performance.now() - t0;
+    frameTimes.current.push(dt);
+    if (frameTimes.current.length > 600) frameTimes.current.shift();
+    window.clearTimeout(statsTimer.current);
+    statsTimer.current = window.setTimeout(updateStats, 120);
+  }, [updateStats]);
+
+  const requestDraw = useCallback(() => {
+    if (!raf.current) raf.current = requestAnimationFrame(draw);
+  }, [draw]);
+
+  useEffect(() => {
+    try {
+      pipeRef.current = new Pipeline(canvasRef.current!);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "WebGL2 is not available.");
+    }
+    const ro = new ResizeObserver(() => requestDraw());
+    if (stageRef.current) ro.observe(stageRef.current);
+    const lost = (e: Event) => {
+      e.preventDefault();
+      setError("The graphics context was lost. Reload the page to keep editing.");
+    };
+    canvasRef.current?.addEventListener("webglcontextlost", lost);
+    (window as unknown as Record<string, unknown>).__darkroom = { frameTimes: frameTimes.current, ops: () => opsRef.current, state: () => stateStore.get() };
+    fetch("/api/look")
+      .then((r) => r.json())
+      .then((d) => setLive(!!d.live))
+      .catch(() => setLive(false));
+    setPresets(loadPresets());
+    return () => {
+      ro.disconnect();
+      pipeRef.current?.dispose(false);
+      pipeRef.current = null;
+    };
+  }, [requestDraw, stateStore]);
+
+  // ------------------------------------------------------------------------------------------------------------
+  // Photos
+
+  const openPhoto = useCallback(
+    async (blob: Blob | string, name: string, sample?: string) => {
+      try {
+        const full = typeof blob === "string" ? await decodeUrl(blob) : await decodeFile(blob);
+        const preview = await fitBitmap(full, PREVIEW_EDGE);
+        const p = pipeRef.current;
+        if (!p) return null;
+        setPhoto((old) => {
+          if (old) {
+            old.full.close();
+            old.preview.close();
+          }
+          return { id: `${name}-${Date.now()}`, name, full, preview, sample };
+        });
+        p.setSource(preview);
+        // the context the model gets: stats of the untouched photo
+        const s = Math.min(1, STATS_EDGE / Math.max(preview.width, preview.height));
+        p.render([], { offscreen: true, width: Math.max(1, Math.round(preview.width * s)), height: Math.max(1, Math.round(preview.height * s)) });
+        const stats = computeStats(p.readPixels(), full.width, full.height);
+        contextRef.current = { text: contextText(stats), stats };
+        fit.current = { w: 0, h: 0 };
+        requestDraw();
+        return full;
+      } catch (e) {
+        flash(e instanceof Error ? e.message : "Couldn't open that photo.", "warn");
+        return null;
+      }
+    },
+    [flash, requestDraw],
+  );
+
+  const openSample = useCallback((s: Sample) => openPhoto(s.src, s.name, s.id), [openPhoto]);
+
+  useEffect(() => {
+    void openSample(SAMPLES[0]);
+  }, [openSample]);
+
+  // drop + paste anywhere
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith("image/"));
+      if (f) void openPhoto(f, f.name || "Pasted photo");
+    };
+    const over = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes("Files")) {
+        e.preventDefault();
+        setDrop(true);
+      }
+    };
+    const leave = (e: DragEvent) => {
+      if (!e.relatedTarget) setDrop(false);
+    };
+    const onDrop = (e: DragEvent) => {
+      e.preventDefault();
+      setDrop(false);
+      const f = e.dataTransfer?.files?.[0];
+      if (f) void openPhoto(f, f.name);
+    };
+    window.addEventListener("paste", onPaste);
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", onDrop);
+    return () => {
+      window.removeEventListener("paste", onPaste);
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", onDrop);
+    };
+  }, [openPhoto]);
+
+  // ------------------------------------------------------------------------------------------------------------
+  // History
+
+  const thumb = useCallback(() => {
+    const c = canvasRef.current;
+    if (!c || !c.width) return undefined;
+    const t = document.createElement("canvas");
+    const s = 150 / Math.max(c.width, c.height);
+    t.width = Math.round(c.width * s);
+    t.height = Math.round(c.height * s);
+    t.getContext("2d")!.drawImage(c, 0, 0, t.width, t.height);
+    return t.toDataURL("image/jpeg", 0.72);
+  }, []);
+
+  const lookRef = useRef<Look | null>(null);
+  lookRef.current = look;
+  const cursorRef = useRef(0);
+  cursorRef.current = cursor;
+
+  const push = useCallback(
+    (label: string, kind: Entry["kind"], snap?: Snap) => {
+      // wait one frame so the photo shows the change before we take the thumbnail
+      requestAnimationFrame(() => {
+        const l = lookRef.current;
+        const s: Snap = snap ?? { program: l?.program ?? null, state: { ...stateStore.get() }, key: l?.key ?? 0 };
+        setHistory((h) => {
+          const kept = h.slice(0, cursorRef.current + 1);
+          const next = [...kept, { id: Date.now() + Math.random(), label, kind, snap: s, thumb: thumb() }].slice(-60);
+          setCursor(next.length - 1);
+          return next;
+        });
+      });
+    },
+    [stateStore, thumb],
+  );
+
+  useEffect(() => {
+    if (photo && history.length === 0) push("Original", "start", { program: null, state: {}, key: 0 });
+  }, [photo, history.length, push]);
+
+  const goTo = useCallback(
+    (i: number) => {
+      const e = history[i];
+      if (!e) return;
+      setCursor(i);
+      setSpot(new Set());
+      setEntering(false);
+      if (!e.snap.program) {
+        setLook(null);
+        opsRef.current = [];
+        requestDraw();
+        return;
+      }
+      const cur = lookRef.current;
+      if (cur && cur.program === e.snap.program && cur.key === e.snap.key) setRestore({ ...e.snap.state });
+      else {
+        setLook({ key: e.snap.key || ++keyRef.current, program: e.snap.program, source: cur?.source ?? "preset" });
+        setRestore({ ...e.snap.state });
+      }
+    },
+    [history, requestDraw],
+  );
+
+  const undo = useCallback(() => cursor > 0 && goTo(cursor - 1), [cursor, goTo]);
+  const redo = useCallback(() => cursor < history.length - 1 && goTo(cursor + 1), [cursor, history.length, goTo]);
+
+  // ------------------------------------------------------------------------------------------------------------
+  // Asking (the only place the model is called) and replays
+
+  const run = useCallback(
+    async (text: string, opts: { replay?: Recording; replayId?: string } = {}) => {
+      const q = text.trim();
+      if (!q || !photo) return;
+      abortRef.current?.abort();
+      const ctrl = new AbortController();
+      abortRef.current = ctrl;
+      setError(null);
+      setPrompt("");
+      const cur = lookRef.current;
+      const follow = !!cur?.program && !stream;
+      const startState = { ...stateStore.get() };
+      const base = follow ? bakeState(cur!.program, startState) : null;
+      const key = follow ? cur!.key : ++keyRef.current;
+      setBusy(opts.replay ? "Replaying a recorded look" : follow ? "Adjusting the rack" : "Developing the look");
+      setTab("rack");
+      setSheet((s) => (s === "peek" ? "half" : s));
+      setSpot(new Set());
+      if (!follow) {
+        setEntering(true);
+        setRestore(undefined);
+        setLook({ key, program: "", source: opts.replay ? "replay" : "live", replayId: opts.replayId });
+        setStream("");
+      }
+      try {
+        const res = await generate({
+          prompt: q,
+          base,
+          context: contextRef.current?.text,
+          signal: ctrl.signal,
+          fetcher: opts.replay ? replayFetcher(opts.replay) : undefined,
+          hint: contextRef.current?.stats.suggest,
+          onPartial: (program, patch) => {
+            if (!follow) {
+              setStream(program);
+              return;
+            }
+            const names = patchedStates(patch);
+            if (!names.length && program === lookRef.current?.program) return;
+            const d = evaluateProgram(program).defaults;
+            setLook((l) => (l ? { ...l, program } : l));
+            setRestore({ ...startState, ...Object.fromEntries(names.map((n) => [n, d[n]])) });
+            setSpot(new Set(names));
+          },
+          onRetry: () => setBusy(opts.replay ? "Replaying" : "Repairing the rack (one retry)"),
+        });
+        setCalls((c) => c + res.calls);
+        const src: Source = res.fallback ? "fallback" : opts.replay ? "replay" : "live";
+        if (follow) {
+          const names = patchedStates(res.patch);
+          const d = evaluateProgram(res.program).defaults;
+          setLook((l) => (l ? { ...l, program: res.program, ms: res.ms, retried: res.retried, source: src === "fallback" ? l.source : src } : l));
+          setRestore({ ...startState, ...Object.fromEntries(names.map((n) => [n, d[n]])) });
+          setSpot(new Set(names));
+          push(`“${q}”`, "follow");
+          window.setTimeout(() => setSpot(new Set()), 2600);
+        } else {
+          setLook({ key, program: res.program, source: src, ms: res.ms, retried: res.retried, replayId: opts.replayId });
+          setStream(null);
+          push(`“${q}”`, "ask");
+          window.setTimeout(() => setEntering(false), 2400);
+        }
+        if (res.fallback) flash("The model's rack couldn't be used, so here is a safe basic rack.", "warn");
+        const rp = replays.find((r) => r.id === opts.replayId);
+        setHint(follow ? [] : (rp?.follow ?? []).map((f) => f.prompt));
+      } catch (e) {
+        if (ctrl.signal.aborted) return;
+        setStream(null);
+        if (e instanceof OfflineError) {
+          const rp = replays.find((r) => norm(r.prompt) === norm(q));
+          if (rp && !follow) {
+            setBusy(null);
+            return void run(rp.prompt, { replay: rp, replayId: rp.id });
+          }
+          if (!follow) {
+            setLook({ key, program: fallbackRack(contextRef.current?.stats.suggest), source: "fallback" });
+            push("Basic correction", "ask");
+          }
+          flash("No live model on this deployment. Try one of the recorded looks.", "warn");
+          setLive(false);
+        } else {
+          if (!follow) setLook(null);
+          setError(e instanceof Error ? e.message : "Something went wrong.");
+        }
+      } finally {
+        if (abortRef.current === ctrl) setBusy(null);
+      }
+    },
+    [photo, stream, stateStore, push, flash],
+  );
+
+  const playReplay = useCallback(
+    async (r: Replay) => {
+      setPhotosOpen(false);
+      if (photo?.sample !== r.sample) {
+        const full = await openSample(sampleById(r.sample));
+        if (!full) return;
+      }
+      setLook(null);
+      lookRef.current = null;
+      void run(r.prompt, { replay: { prompt: r.prompt, chunks: r.chunks }, replayId: r.id });
+    },
+    [photo?.sample, openSample, run],
+  );
+
+  const submit = (text: string) => {
+    const rp = lookRef.current?.replayId ? replays.find((r) => r.id === lookRef.current!.replayId) : null;
+    const f = rp?.follow?.find((x) => norm(x.prompt) === norm(text));
+    if (f && live !== true) return void run(text, { replay: f, replayId: rp!.id });
+    const r = !lookRef.current?.program ? replays.find((x) => norm(x.prompt) === norm(text) && x.sample === photo?.sample) : null;
+    if (r && live !== true) return void run(r.prompt, { replay: r, replayId: r.id });
+    void run(text);
+  };
+
+  // ------------------------------------------------------------------------------------------------------------
+  // Looks (presets): no model calls
+
+  const applyPreset = useCallback(
+    (p: Preset) => {
+      setEntering(true);
+      setSpot(new Set());
+      setLook({ key: ++keyRef.current, program: p.program, source: "preset" });
+      setRestore({ ...p.state });
+      setHint([]);
+      push(`Look: ${p.name}`, "look");
+      window.setTimeout(() => setEntering(false), 2000);
+    },
+    [push],
+  );
+
+  const saveLook = useCallback(
+    (name?: string) => {
+      const l = lookRef.current;
+      if (!l?.program) return null;
+      const p = makePreset(name || titleRef.current || "My look", l.program, stateStore.get(), thumb());
+      setPresets((list) => {
+        const next = [p, ...list.filter((x) => x.name !== p.name)].slice(0, 40);
+        savePresets(next);
+        return next;
+      });
+      flash(`Saved “${p.name}” to My looks`);
+      return p;
+    },
+    [flash, stateStore, thumb],
+  );
+
+  const removePreset = (id: string) =>
+    setPresets((list) => {
+      const next = list.filter((x) => x.id !== id);
+      savePresets(next);
+      return next;
+    });
+
+  // ------------------------------------------------------------------------------------------------------------
+  // Export
+
+  const doExport = useCallback(
+    async (fmt = exportFmt, strip = exportStrip) => {
+      if (!photo || developing) return null;
+      setExportOpen(false);
+      setDeveloping(true);
+      try {
+        const ops = opsRef.current;
+        const title = titleRef.current || "Original";
+        const detail = ops
+          .filter((o) => o.on)
+          .slice(0, 6)
+          .map((o) => o.op)
+          .join(" / ");
+        const [res] = await Promise.all([
+          exportImage(photo.full, ops, { format: fmt, quality: 0.92, strip: strip ? { title, detail } : null }),
+          new Promise((r) => setTimeout(r, reducedMotion ? 0 : 1400)),
+        ]);
+        const base = (photo.name.replace(/\.[a-z0-9]+$/i, "") || "photo").replace(/[^\w-]+/g, "-").toLowerCase();
+        const file = `${base}-${title.replace(/[^\w]+/g, "-").toLowerCase()}.${fmt === "image/png" ? "png" : "jpg"}`;
+        download(res.blob, file);
+        flash(`Exported ${res.width}×${res.height} ${fmt === "image/png" ? "PNG" : "JPEG"} in ${(res.ms / 1000).toFixed(1)} s${res.scaled ? " (scaled to the GPU limit)" : ""}`);
+        return file;
+      } catch (e) {
+        flash(e instanceof Error ? e.message : "Export failed.", "warn");
+        return null;
+      } finally {
+        setDeveloping(false);
+      }
+    },
+    [photo, developing, exportFmt, exportStrip, flash, reducedMotion],
+  );
+
+  // ------------------------------------------------------------------------------------------------------------
+  // The host the rack components talk to
+
+  const defaults = useMemo(() => (look?.program ? evaluateProgram(look.program).defaults : {}), [look?.program]);
+  const idx = useRef(0);
+  useEffect(() => {
+    idx.current = 0;
+  }, [look?.key]);
+
+  const host: Host = useMemo(
+    () => ({
+      setRecipe(raw, title) {
+        const next = normalizeRecipe(raw);
+        titleRef.current = title;
+        if (JSON.stringify(next) === JSON.stringify(opsRef.current)) return;
+        opsRef.current = next;
+        requestDraw();
+      },
+      stats: () => statsRef.current,
+      subscribeStats(f) {
+        statsSubs.current.add(f);
+        return () => statsSubs.current.delete(f);
+      },
+      setWipe(v) {
+        wipeRef.current = v;
+        setWipeUi(v);
+        requestDraw();
+      },
+      registerWipe(s) {
+        wipeSetter.current = s;
+      },
+      commit(label) {
+        push(label, "control");
+      },
+      spotlight: spot,
+      entering,
+      defaults,
+      nextIndex: () => idx.current++,
+      reducedMotion,
+    }),
+    [requestDraw, push, spot, entering, defaults, reducedMotion],
+  );
+
+  const tools = useMemo(
+    () => ({
+      "image.stats": async () => {
+        const s = statsRef.current;
+        if (!s) return { summary: "", mean: 0, contrast: 0, cast: "", clipped: "" };
+        const clipped = `${(s.clipLow * 100).toFixed(1)}% / ${(s.clipHigh * 100).toFixed(1)}%`;
+        return { summary: `Mean ${s.meanL.toFixed(2)} · contrast ${s.contrast.toFixed(2)} · ${s.cast} · clipped ${clipped}`, mean: s.meanL, contrast: s.contrast, cast: s.cast, clipped };
+      },
+      "presets.list": async () => ({ presets: presets.map((p) => ({ id: p.id, name: p.name })), count: presets.length }),
+      "preset.save": async (a: Record<string, unknown>) => {
+        const p = saveLook(typeof a.name === "string" ? a.name : undefined);
+        return { ok: !!p, name: p?.name ?? "" };
+      },
+      export: async (a: Record<string, unknown>) => {
+        const file = await doExport(a.format === "png" ? "image/png" : "image/jpeg", a.strip === true);
+        return { ok: !!file, file: file ?? "" };
+      },
+      "recipe.reset": async () => {
+        setRestore({ ...defaults });
+        push("Reset to starting values", "control");
+        return { ok: true };
+      },
+    }),
+    [presets, saveLook, doExport, defaults, push],
+  );
+
+  // ------------------------------------------------------------------------------------------------------------
+  // Keyboard: \ hold = before, Z undo (Shift+Z redo), E export, / prompt
+
+  useEffect(() => {
+    const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable) && (t as HTMLInputElement).type !== "range";
+    const down = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey ? e.key.toLowerCase() === "z" : false) {
+        e.preventDefault();
+        return e.shiftKey ? redo() : undo();
+      }
+      if (typing(e.target) || e.altKey || e.metaKey || e.ctrlKey) return;
+      if (e.key === "\\") {
+        if (!holdRef.current) {
+          holdRef.current = true;
+          requestDraw();
+        }
+        e.preventDefault();
+      } else if (e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if (e.key.toLowerCase() === "y") redo();
+      else if (e.key.toLowerCase() === "e") {
+        e.preventDefault();
+        void doExport();
+      } else if (e.key === "/") {
+        e.preventDefault();
+        promptRef.current?.focus();
+      } else if (e.key === "Escape") {
+        setExportOpen(false);
+        setPhotosOpen(false);
+      }
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.key === "\\") {
+        holdRef.current = false;
+        requestDraw();
+      }
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  }, [undo, redo, doExport, requestDraw]);
+
+  // wipe dragged on the photo
+  const wipeDrag = useRef(false);
+  const onStagePointer = (e: React.PointerEvent, phase: "down" | "move" | "up") => {
+    const c = canvasRef.current;
+    if (!c || !look?.program) return;
+    if (phase === "down") {
+      if (!(e.target as HTMLElement).closest(".wipe-handle")) return;
+      wipeDrag.current = true;
+      (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    }
+    if (!wipeDrag.current) return;
+    if (phase === "up") {
+      wipeDrag.current = false;
+      push(`Before/after ${Math.round(wipeRef.current * 100)}%`, "control");
+      return;
+    }
+    const r = c.getBoundingClientRect();
+    const v = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    if (wipeSetter.current) wipeSetter.current(v);
+    else {
+      wipeRef.current = v;
+      setWipeUi(v);
+      requestDraw();
+    }
+  };
+
+  // ------------------------------------------------------------------------------------------------------------
+
+  const program = stream ?? look?.program ?? null;
+  const streaming = stream !== null;
+  const sourceLabel = !look
+    ? ""
+    : streaming || busy
+      ? busy ?? ""
+      : look.source === "live"
+        ? `Live model · ${((look.ms ?? 0) / 1000).toFixed(1)} s${look.retried ? " · repaired" : ""}`
+        : look.source === "replay"
+          ? "Replay of a recorded model reply"
+          : look.source === "preset"
+            ? "Saved look · no model call"
+            : "Basic rack · model unavailable";
+  const chips = replays.slice(0, 6);
+  const followChips = hint.length ? hint : [];
+
+  return (
+    <div className="studio" data-sheet={sheet} data-drop={drop || undefined}>
+      <header className="topbar">
+        <div className="brand">
+          <span className="lamp" data-on={!!busy || undefined} aria-hidden />
+          <span className="wordmark">Darkroom</span>
+        </div>
+        <button type="button" className="tb-btn" onClick={() => setPhotosOpen((o) => !o)} aria-expanded={photosOpen}>
+          <Icon name="image" /> <span className="hide-sm">Photos</span>
+        </button>
+        <p className="privacy" title="Only a short text summary of the photo (brightness, colour cast, dominant colours) is sent to the model. Pixels never leave your browser.">
+          <Icon name="lock" /> <span>Your photo never leaves the browser</span>
+        </p>
+        <div className="tb-right">
+          <span className="calls" aria-live="polite" title="Requests sent to the language model. Knobs, undo, saved looks and batch runs make none.">
+            <span className="calls-n">{calls}</span>
+            <span className="calls-l">model calls</span>
+          </span>
+          <button type="button" className="tb-icon" onClick={undo} disabled={cursor <= 0} aria-label="Undo (Z)" title="Undo (Z)">
+            <Icon name="undo" />
+          </button>
+          <button type="button" className="tb-icon" onClick={redo} disabled={cursor >= history.length - 1} aria-label="Redo (Shift+Z)" title="Redo (Shift+Z)">
+            <Icon name="redo" />
+          </button>
+          <div className="export-wrap">
+            <button type="button" className="tb-btn primary" onClick={() => setExportOpen((o) => !o)} aria-expanded={exportOpen} disabled={!photo || developing}>
+              <Icon name="download" /> <span className="hide-sm">Export</span>
+            </button>
+            {exportOpen && (
+              <div className="pop export-pop" role="dialog" aria-label="Export">
+                <div className="seg-track" role="radiogroup" aria-label="Format">
+                  {(["image/jpeg", "image/png"] as const).map((f) => (
+                    <button key={f} type="button" role="radio" aria-checked={exportFmt === f} onClick={() => setExportFmt(f)}>
+                      {f === "image/jpeg" ? "JPEG" : "PNG"}
+                    </button>
+                  ))}
+                </div>
+                <label className="check">
+                  <input type="checkbox" checked={exportStrip} onChange={(e) => setExportStrip(e.target.checked)} /> Edge-print strip with the look&apos;s settings
+                </label>
+                <p className="pop-note">Full resolution{photo ? `, ${photo.full.width}×${photo.full.height}` : ""}. No EXIF or location data is written.</p>
+                <button type="button" className="btn" data-variant="primary" onClick={() => void doExport()}>
+                  Export full size <kbd>E</kbd>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {photosOpen && (
+        <div className="pop photos-pop" role="dialog" aria-label="Photos">
+          <div className="photos-grid">
+            {SAMPLES.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className="photo-pick"
+                aria-current={photo?.sample === s.id || undefined}
+                onClick={() => {
+                  setPhotosOpen(false);
+                  void openSample(s);
+                }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={s.thumb} alt="" />
+                <span>{s.name}</span>
+              </button>
+            ))}
+          </div>
+          <button type="button" className="btn" data-variant="primary" onClick={() => fileRef.current?.click()}>
+            Open your photo…
+          </button>
+          <p className="pop-note">JPEG, PNG or WebP. Drop or paste works anywhere. Nothing is uploaded.</p>
+        </div>
+      )}
+      <input
+        ref={fileRef}
+        type="file"
+        accept={ACCEPT}
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void openPhoto(f, f.name);
+          e.target.value = "";
+          setPhotosOpen(false);
+        }}
+      />
+
+      <aside className="looks" aria-label="My looks">
+        <div className="looks-head">
+          <h2>My looks</h2>
+          <div className="looks-io">
+            <button type="button" className="link" onClick={() => importRef.current?.click()}>
+              Import
+            </button>
+            <button
+              type="button"
+              className="link"
+              disabled={!presets.length}
+              onClick={() => download(new Blob([presetsToFile(presets)], { type: "application/json" }), "darkroom-looks.json")}
+            >
+              Export
+            </button>
+          </div>
+        </div>
+        <input
+          ref={importRef}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            e.target.value = "";
+            if (!f) return;
+            try {
+              const got = presetsFromFile(await f.text());
+              setPresets((list) => {
+                const next = [...got, ...list.filter((x) => !got.some((g) => g.id === x.id))].slice(0, 40);
+                savePresets(next);
+                return next;
+              });
+              flash(`Imported ${got.length} look${got.length > 1 ? "s" : ""}`);
+            } catch (err) {
+              flash(err instanceof Error ? err.message : "Couldn't read that file.", "warn");
+            }
+          }}
+        />
+        {presets.length === 0 ? (
+          <p className="looks-empty">Save a look and it lands here. Apply it to any photo, or a batch of photos, without asking the model again.</p>
+        ) : (
+          <ul className="looks-list">
+            {presets.map((p) => (
+              <li key={p.id} className="look-card">
+                <button type="button" className="look-apply" onClick={() => applyPreset(p)} title="Apply to this photo (no model call)">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {p.thumb ? <img src={p.thumb} alt="" /> : <span className="look-ph" />}
+                  <span className="look-name">{p.name}</span>
+                  <span className="look-ops">{p.recipe.map((r) => String(r.op)).join(" · ")}</span>
+                </button>
+                <div className="look-actions">
+                  <button type="button" className="link" onClick={() => setBatchFor(p)}>
+                    Batch…
+                  </button>
+                  <button type="button" className="link danger" onClick={() => removePreset(p.id)} aria-label={`Delete ${p.name}`}>
+                    Delete
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </aside>
+
+      <main className="stage-col">
+        <div
+          className="stage"
+          ref={stageRef}
+          onPointerDown={(e) => onStagePointer(e, "down")}
+          onPointerMove={(e) => onStagePointer(e, "move")}
+          onPointerUp={(e) => onStagePointer(e, "up")}
+        >
+          <div className="canvas-wrap" data-developing={developing || undefined}>
+            <canvas ref={canvasRef} className="photo" aria-label={photo ? `${photo.name}, edited` : "Photo"} role="img" />
+            {look?.program && !streaming && (
+              <div className="wipe" style={{ left: `${wipe * 100}%` }} data-active={wipe > 0 || undefined}>
+                <span className="wipe-line" />
+                <button type="button" className="wipe-handle" aria-label="Drag to compare before and after" tabIndex={-1}>
+                  <Icon name="split" />
+                </button>
+                {wipe > 0.02 && <span className="wipe-tag before">Before</span>}
+                <span className="wipe-tag after">After</span>
+              </div>
+            )}
+            {developing && <div className="develop" aria-hidden />}
+          </div>
+          {error && (
+            <p className="stage-error" role="alert">
+              {error}
+            </p>
+          )}
+          {drop && <div className="drop">Drop to open. It stays on this device.</div>}
+        </div>
+
+        <div className="dock">
+          {!look?.program && !streaming && (
+            <div className="try" aria-label="Recorded looks">
+              <span className="try-l">Try a recorded look</span>
+              <div className="try-chips">
+                {chips.map((r) => (
+                  <button key={r.id} type="button" className="try-chip" onClick={() => void playReplay(r)}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={sampleById(r.sample).thumb} alt="" />
+                    <span>{r.prompt}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {followChips.length > 0 && look?.program && !streaming && !busy && (
+            <div className="follow-chips">
+              {followChips.map((f) => (
+                <button key={f} type="button" className="follow-chip" onClick={() => submit(f)}>
+                  {f}
+                </button>
+              ))}
+            </div>
+          )}
+          <form
+            className="ask"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit(prompt);
+            }}
+          >
+            <input
+              ref={promptRef}
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              placeholder={look?.program ? "Adjust it: “less grain, warmer”" : "Ask for a look: “cinematic and moody, teal shadows”"}
+              aria-label={look?.program ? "Adjust the look" : "Ask for a look"}
+              maxLength={300}
+              disabled={!photo}
+            />
+            {busy ? (
+              <button type="button" className="ask-go" onClick={() => abortRef.current?.abort()} aria-label="Stop">
+                <Icon name="stop" />
+              </button>
+            ) : (
+              <button type="submit" className="ask-go" disabled={!prompt.trim()} aria-label="Ask">
+                <Icon name="enter" />
+              </button>
+            )}
+          </form>
+
+          <nav className="strip" aria-label="History">
+            <ol>
+              {history.map((h, i) => (
+                <li key={h.id}>
+                  <button type="button" className="frame" aria-current={i === cursor || undefined} data-future={i > cursor || undefined} onClick={() => goTo(i)} title={h.label}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {h.thumb ? <img src={h.thumb} alt="" /> : <span className="frame-ph" />}
+                    <span className="frame-l">{h.label}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        </div>
+      </main>
+
+      <aside className="rack-col" aria-label="Controls">
+        <button type="button" className="sheet-grip" aria-label="Resize controls" onClick={() => setSheet((s) => (s === "peek" ? "half" : s === "half" ? "full" : "peek"))}>
+          <span />
+        </button>
+        <div className="rack-tabs">
+          <div className="seg-track" role="tablist" aria-label="Rack view">
+            <button type="button" role="tab" aria-selected={tab === "rack"} onClick={() => setTab("rack")}>
+              Controls
+            </button>
+            <button type="button" role="tab" aria-selected={tab === "program"} onClick={() => setTab("program")} disabled={!program}>
+              Program
+            </button>
+          </div>
+          <span className="rack-source" data-live={look?.source === "live" || undefined}>
+            {sourceLabel}
+          </span>
+        </div>
+        <div className="rack-scroll">
+          {program !== null && tab === "rack" ? (
+            <HostContext.Provider value={host}>
+              <Renderer
+                key={look?.key}
+                response={program}
+                library={library}
+                isStreaming={streaming}
+                initialState={restore}
+                toolProvider={tools}
+                onStateUpdate={(s) => {
+                  const only = Object.fromEntries(Object.entries(s).filter(([k]) => k.startsWith("$")));
+                  stateStore.set(only);
+                }}
+              />
+            </HostContext.Provider>
+          ) : null}
+          {program !== null && tab === "program" ? <ProgramView program={program} store={stateStore} /> : null}
+          {program === null && (
+            <div className="rack-empty">
+              <h2>Ask for a look. Get the controls for it.</h2>
+              <p>Describe a look in plain words. The photo changes first, then a rack of controls built for that look slides in. Every knob is live: turning it re-renders the photo without asking the model again.</p>
+              <p className="muted">Only a text summary of the photo goes to the model: brightness, contrast, colour cast and dominant colours. The pixels stay here.</p>
+            </div>
+          )}
+        </div>
+        {look?.program && !streaming && (
+          <div className="rack-foot">
+            <button type="button" className="btn" data-variant="secondary" onClick={() => saveLook()}>
+              <Icon name="bookmark" /> Save look
+            </button>
+            <span className="rack-foot-note">Turning a knob: 0 model calls</span>
+          </div>
+        )}
+      </aside>
+
+      {batchFor && <Batch preset={batchFor} current={photo} onClose={() => setBatchFor(null)} onDone={(n) => flash(`Applied “${batchFor.name}” to ${n} photos. 0 model calls.`)} />}
+      {toast && (
+        <div className="toast" data-tone={toast.tone} role="status">
+          {toast.text}
+        </div>
+      )}
+    </div>
+  );
+}

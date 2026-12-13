@@ -345,7 +345,8 @@ export class Pipeline {
     this.src = this.blurM = this.blurL = this.target = null;
   }
 
-  dispose() {
+  /** loseContext: false keeps the canvas usable for a new Pipeline (the preview canvas under React strict mode). */
+  dispose(loseContext = true) {
     const gl = this.gl;
     this.releaseImage();
     for (const p of this.programs.values()) gl.deleteProgram(p.prog);
@@ -357,7 +358,7 @@ export class Pipeline {
     gl.deleteBuffer(this.buf);
     gl.deleteVertexArray(this.vao);
     gl.deleteFramebuffer(this.fbo);
-    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    if (loseContext) gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
 }
 
