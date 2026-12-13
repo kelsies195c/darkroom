@@ -1,7 +1,7 @@
 // Share links: the look (program + knob positions) travels in the URL fragment, compressed. The photo never does,
 // and the fragment is not sent to the server. Opening a link applies the look to whatever photo is open: 0 model calls.
 
-import { bakeState } from "@/rack/program";
+import { bakeState, stripGen } from "@/rack/program";
 import { type Preset, validPreset } from "./presets";
 
 const MAX_JSON = 24_000;
@@ -14,7 +14,7 @@ async function through(bytes: Uint8Array, stream: CompressionStream | Decompress
 }
 
 export async function encodeLook(name: string, program: string, state: Record<string, unknown>): Promise<string> {
-  const json = JSON.stringify({ v: 1, n: name, p: bakeState(program, state) });
+  const json = JSON.stringify({ v: 1, n: name, p: stripGen(bakeState(program, state)) });
   return b64url(await through(new TextEncoder().encode(json), new CompressionStream("deflate-raw")));
 }
 

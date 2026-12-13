@@ -286,7 +286,8 @@ export function healLiteralControls(program: string): { program: string; healed:
 // ---------------------------------------------------------------------------------------------------------------
 // What each $state moves, and making the blur's focus draggable on the photo.
 
-export type Target = { op: string; key: string };
+/** a recipe parameter: the op's name, the parameter, and the op's index in the recipe */
+export type Target = { op: string; key: string; i: number };
 
 /** Which recipe parameters each $state moves, found by nudging it. Drives the section scopes and on-photo drags. */
 export function stateTargets(program: string): Record<string, Target[]> {
@@ -301,7 +302,7 @@ export function stateTargets(program: string): Record<string, Target[]> {
       const b = base[i];
       if (!m || !b || typeof m !== "object") return;
       for (const k of Object.keys(m as object))
-        if (JSON.stringify((m as Record<string, unknown>)[k]) !== JSON.stringify(b[k])) found.push({ op: String(b.op), key: k });
+        if (JSON.stringify((m as Record<string, unknown>)[k]) !== JSON.stringify(b[k])) found.push({ op: String(b.op), key: k, i });
     });
     if (found.length) out[name] = found;
   }
@@ -340,4 +341,89 @@ export function bindFocus(program: string): string {
   lines[ri] = lines[ri].slice(0, m.index) + op + lines[ri].slice(m.index + m[0].length);
   lines.splice(ri, 0, ...decls);
   return lines.join("\n");
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Saved looks and share links are pure looks: a content edit belongs to one photo, so it never travels.
+
+const GEN_PARTS = new Set(["GenLayer", "MaskPicker", "Variations", "Strength", "QuotaMeter", "ConsentNote"]);
+
+/** remove every call `Name(...)` of the given names from a line (strings and nesting respected), with one comma */
+function dropCalls(line: string, names: Set<string>): string {
+  const eq = line.indexOf("=");
+  let out = line;
+  for (let guard = 0; guard < 40; guard++) {
+    const re = /\b([A-Z]\w*)\(/g;
+    let m: RegExpExecArray | null;
+    let hit: [number, number] | null = null;
+    while ((m = re.exec(out))) {
+      if (m.index <= eq || !names.has(m[1])) continue;
+      let depth = 0;
+      let str: string | null = null;
+      let j = m.index + m[1].length;
+      for (; j < out.length; j++) {
+        const c = out[j];
+        if (str) {
+          if (c === "\\") j++;
+          else if (c === str) str = null;
+        } else if (c === '"' || c === "'") str = c;
+        else if (c === "(") depth++;
+        else if (c === ")" && --depth === 0) break;
+      }
+      hit = [m.index, j + 1];
+      break;
+    }
+    if (!hit) break;
+    let [a, b] = hit;
+    const after = /^\s*,\s*/.exec(out.slice(b));
+    if (after) b += after[0].length;
+    else {
+      const before = /,\s*$/.exec(out.slice(0, a));
+      if (before) a -= before[0].length;
+    }
+    out = out.slice(0, a) + out.slice(b);
+  }
+  return out;
+}
+
+/** Remove every gen op from the recipe, the parts that showed them, sections left empty, and unused $states. */
+export function stripGen(program: string): string {
+  let lines = program.split("\n");
+  const ri = lines.findIndex((l) => /^\s*recipe\s*=/.test(l));
+  if (ri >= 0) lines[ri] = lines[ri].replace(/\{\s*op:\s*"gen"(?:[^{}]|\{[^{}]*\})*\}\s*,?\s*/g, "").replace(/,\s*\]\s*$/, "]");
+  // inline parts: GenLayer(...) inside a list, with its comma
+  lines = lines.map((l) => dropCalls(l, GEN_PARTS));
+  const removed = new Set<string>();
+  for (let round = 0; round < 4; round++) {
+    const before = removed.size;
+    lines = lines.filter((l) => {
+      const m = l.match(/^\s*([A-Za-z_]\w*)\s*=\s*([A-Z]\w*)\((.*)$/);
+      if (!m || m[1] === "root") return true;
+      const emptySection = m[2] === "Section" && /\[\s*\]/.test(m[3]) && !/\[\s*[^\s\]]/.test(m[3]);
+      if (GEN_PARTS.has(m[2]) || emptySection) {
+        removed.add(m[1]);
+        return false;
+      }
+      return true;
+    });
+    // take removed statements out of child lists
+    lines = lines.map((l) => {
+      const eq = l.indexOf("=");
+      if (eq < 0 || !removed.size) return l;
+      return l.slice(0, eq + 1) + l.slice(eq + 1).replace(/\[([^[\]]*)\]/g, (all, inner: string) => {
+        const items = inner.split(",").map((x) => x.trim());
+        if (!items.some((x) => removed.has(x))) return all;
+        return `[${items.filter((x) => x && !removed.has(x)).join(", ")}]`;
+      });
+    });
+    if (removed.size === before) break;
+  }
+  // $states nothing reads any more
+  const body = (name: string) => lines.filter((l) => !new RegExp(`^\\s*\\${name}\\s*=`).test(l)).join("\n");
+  return lines
+    .filter((l) => {
+      const m = l.match(/^\s*(\$[A-Za-z_]\w*)\s*=/);
+      return !m || new RegExp(`\\${m[1]}\\b`).test(body(m[1]));
+    })
+    .join("\n");
 }

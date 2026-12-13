@@ -13,7 +13,8 @@ export type Slot = { index: number; op: Op["op"]; uniforms: { name: string; type
 const kind = (o: Op) => (OPS[o.op] as OpSpec).kind;
 
 /** The ops that make it into the shader: enabled, not geometry (crop is applied by the frame mapping). */
-export const activeOps = (ops: Op[]) => ops.filter((o) => o.on && kind(o) !== "geometry");
+/** the ops the shader runs: not geometry (the frame) and not content (generative layers, applied to the source) */
+export const activeOps = (ops: Op[]) => ops.filter((o) => o.on && kind(o) !== "geometry" && kind(o) !== "content");
 
 export const signature = (ops: Op[]) => activeOps(ops).map((o) => o.op).join(",");
 

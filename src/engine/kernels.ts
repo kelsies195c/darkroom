@@ -404,4 +404,10 @@ export const KERNELS: Record<OpName, Kernel> = {
     glsl: "",
     cpu: (c) => c,
   },
+  // generative layers change the source, not the pixel pipeline
+  gen: {
+    args: [],
+    glsl: "",
+    cpu: (c) => c,
+  },
 };

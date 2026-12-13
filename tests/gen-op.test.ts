@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+import { webcrypto } from "node:crypto";
+import { normalizeRecipe } from "@/engine/ops";
+import { activeOps } from "@/engine/shader";
+import { cacheKey } from "@/gen/cache";
+import { editPrompt } from "@/gen/manager";
+import { makePreset } from "@/lib/presets";
+import { evaluateProgram, guardProgram, stripGen } from "@/rack/program";
+
+if (!globalThis.crypto?.subtle) (globalThis as { crypto: unknown }).crypto = webcrypto;
+
+const PROGRAM = `root = Rack("Quiet Sunset", "note", recipe, [people, sky, film])
+$peopleMask = "person"
+$skyMask = "sky"
+$skyPrompt = "a warm sunset sky"
+$skySeed = 7
+$skyStrength = 1
+$warmth = 22
+$wipe = 0
+recipe = [{op: "gen", kind: "remove", mask: $peopleMask}, {op: "gen", kind: "fill", mask: $skyMask, prompt: $skyPrompt, seed: $skySeed, strength: $skyStrength}, {op: "wb", temp: $warmth}, {op: "fade", amount: 0.15}]
+people = Section("People", [MaskPicker("Remove", $peopleMask), ConsentNote()])
+sky = Section("Sky", [GenLayer("Sunset", $skySeed, $skyPrompt), MaskPicker("Area", $skyMask), Strength("Blend", $skyStrength), QuotaMeter()])
+film = Section("Film", [Knob("Warmth", $warmth, -40, 60, 1), BeforeAfter($wipe)])`;
+
+describe("the gen op", () => {
+  it("is guarded like any op: a fill needs a prompt, every gen op needs a mask, text is trimmed and capped", () => {
+    const problems: string[] = [];
+    const ops = normalizeRecipe(
+      [
+        { op: "gen", kind: "fill", mask: "sky" },
+        { op: "gen", kind: "remove", mask: "" },
+        { op: "gen", kind: "fill", mask: "  the   sky ", prompt: "x".repeat(400), seed: 99999 },
+        { op: "gen", kind: "paint", mask: "sky", prompt: "a" },
+      ],
+      problems,
+    );
+    expect(problems.some((p) => /prompt/.test(p))).toBe(true);
+    expect(problems.some((p) => /mask/.test(p))).toBe(true);
+    const third = ops.find((o) => o.params.mask === "the sky")!;
+    expect(String(third.params.prompt).length).toBe(300);
+    expect(third.params.seed).toBe(9999);
+    expect(ops.every((o) => ["remove", "fill"].includes(String(o.params.kind)))).toBe(true);
+  });
+
+  it("never reaches the shader: it changes the source, not the pixel pipeline", () => {
+    const ops = normalizeRecipe([{ op: "gen", kind: "remove", mask: "person" }, { op: "exposure", ev: 0.5 }]);
+    expect(ops.map((o) => o.op)).toEqual(["gen", "exposure"]);
+    expect(activeOps(ops).map((o) => o.op)).toEqual(["exposure"]);
+  });
+
+  it("the example rack passes the guard", () => {
+    expect(guardProgram(PROGRAM).problems).toEqual([]);
+  });
+
+  it("asks the image model for the area only", () => {
+    expect(editPrompt("fill", "the sky", "a sunset")).toMatch(/replace the sky with a sunset\. Keep everything that is not sky/);
+    expect(editPrompt("fill", "all", "make it winter")).toMatch(/^make it winter\. Keep the composition/);
+  });
+});
+
+describe("saved looks and share links", () => {
+  it("strip every gen op, the parts that showed them, empty sections and unused $states", () => {
+    const s = stripGen(PROGRAM);
+    expect(s).not.toMatch(/"gen"|MaskPicker|GenLayer|Strength|QuotaMeter|ConsentNote|\$skyPrompt|\$peopleMask/);
+    expect(s).not.toMatch(/^people =|^sky =/m);
+    expect(s).toMatch(/root = Rack\("Quiet Sunset", "note", recipe, \[film\]\)/);
+    expect(guardProgram(s).problems).toEqual([]);
+    expect(evaluateProgram(s).ops.map((o) => o.op)).toEqual(["wb", "fade"]);
+  });
+
+  it("a preset made from a rack with content edits holds only the look", () => {
+    const p = makePreset("Sunset", PROGRAM, { $warmth: 30 });
+    expect(p.recipe.map((r) => r.op)).toEqual(["wb", "fade"]);
+    expect(p.program).toMatch(/\$warmth = 30/);
+    expect(p.program).not.toMatch(/gen/);
+  });
+
+  it("leaves a look without gen ops untouched", () => {
+    const plain = PROGRAM.split("\n").filter((l) => !/Mask|Prompt|Seed|Strength|^people|^sky/.test(l)).join("\n").replace(/\{op: "gen"[^}]*\}, /g, "").replace("[people, sky, film]", "[film]");
+    expect(stripGen(plain)).toBe(plain);
+  });
+});
+
+describe("the result cache key", () => {
+  const base = { photo: "abc", kind: "fill", mask: "sky|*|", prompt: "a sunset", seed: 7, model: "FLUX.2 klein 4B" };
+  it("is stable, ignores prompt spacing and case, and changes with everything that decides the result", async () => {
+    const k = await cacheKey(base);
+    expect(k).toMatch(/^[0-9a-f]{64}$/);
+    expect(await cacheKey({ ...base, prompt: "  A   Sunset " })).toBe(k);
+    for (const change of [{ photo: "abd" }, { mask: "sky|sky-0|" }, { prompt: "a storm" }, { seed: 8 }, { model: "other" }, { kind: "remove" }])
+      expect(await cacheKey({ ...base, ...change })).not.toBe(k);
+  });
+  it("a removal doesn't depend on the seed", async () => {
+    const r = { ...base, kind: "remove", prompt: "" };
+    expect(await cacheKey({ ...r, seed: 1 })).toBe(await cacheKey({ ...r, seed: 2 }));
+  });
+});

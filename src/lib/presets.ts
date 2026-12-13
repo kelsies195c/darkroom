@@ -2,7 +2,7 @@
 // evaluated recipe. Applying one needs no model call. Stored in localStorage; exported and imported as files.
 
 import { recipeToJSON } from "@/engine/ops";
-import { bakeState, evaluateProgram, guardProgram } from "@/rack/program";
+import { bakeState, evaluateProgram, guardProgram, stripGen } from "@/rack/program";
 
 export type Preset = {
   id: string;
@@ -18,7 +18,8 @@ const KEY = "darkroom.looks.v1";
 const FILE_VERSION = 1;
 
 export function makePreset(name: string, program: string, state: Record<string, unknown>, thumb?: string): Preset {
-  const baked = bakeState(program, state);
+  // a look never carries a content edit: those belong to one photo
+  const baked = stripGen(bakeState(program, state));
   const e = evaluateProgram(baked);
   return {
     id: `look-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,

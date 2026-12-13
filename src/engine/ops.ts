@@ -12,10 +12,11 @@ export type ParamSpec =
   | { kind: "enum"; options: readonly string[]; def: string }
   | { kind: "color"; def: string }
   | { kind: "wheel"; def: Wheel }
-  | { kind: "curve"; def: CurvePoint[] };
+  | { kind: "curve"; def: CurvePoint[] }
+  | { kind: "text"; def: string; max: number };
 
-/** color: a pure function of the pixel colour. spatial: reads blurred neighbours. position: depends on where the pixel is. geometry: changes the frame. */
-export type OpKind = "color" | "spatial" | "position" | "geometry";
+/** color: a pure function of the pixel colour. spatial: reads blurred neighbours. position: depends on where the pixel is. geometry: changes the frame. content: changes what is in the photo (a generative layer under the look; never in the shader). */
+export type OpKind = "color" | "spatial" | "position" | "geometry" | "content";
 
 export type OpSpec = { kind: OpKind; doc: string; params: Record<string, ParamSpec> };
 
@@ -101,6 +102,17 @@ export const OPS = {
     doc: "Procedural light leak from one edge, screen-blended. angle in degrees picks the edge.",
     params: { amount: num(0, 1, 0), color: { kind: "color", def: "#ff6a2b" }, angle: num(0, 360, 20), spread: num(0, 1, 0.5) },
   },
+  gen: {
+    kind: "content",
+    doc: 'A content edit UNDER the look: the photo itself changes, and every other op renders on top of the result. kind "remove" erases what mask names and fills it from its surroundings, on the user\'s device (prompt unused). kind "fill" repaints what mask names with an image model: prompt says what should be there, written for that area ("a warm sunset sky with soft orange clouds"). mask: what to edit in 1-3 plain words ("person", "sky", "power lines", "table"), "all" for the whole frame (comes back softer), or "selection" for what the user brushed. seed: another number gives another variation. strength 0..1: how much of the edit shows. At most 3 gen ops, before the look ops.',
+    params: {
+      kind: { kind: "enum", options: ["remove", "fill"], def: "remove" },
+      mask: { kind: "text", def: "", max: 60 },
+      prompt: { kind: "text", def: "", max: 300 },
+      seed: num(1, 9999, 1),
+      strength: num(0, 1, 1),
+    },
+  },
   crop: {
     kind: "geometry",
     doc: "Aspect crop (centred on x, y) or letterbox bars.",
@@ -166,6 +178,13 @@ function normParam(spec: ParamSpec, v: unknown, where: string, problems: string[
       if (s < 0 || s > 1 || l < -1 || l > 1) problems?.push(`${where}: wheel s is 0..1 and l is -1..1`);
       return { h: ((h % 360) + 360) % 360, s: clamp(s, 0, 1), l: clamp(l, -1, 1) };
     }
+    case "text": {
+      if (typeof v !== "string" && typeof v !== "number") {
+        problems?.push(`${where}: expected text`);
+        return spec.def;
+      }
+      return String(v).replace(/\s+/g, " ").trim().slice(0, spec.max);
+    }
     case "curve": {
       const pts = Array.isArray(v) ? v : null;
       const ok = pts?.filter((p): p is [number, number] => Array.isArray(p) && p.length >= 2 && Number.isFinite(Number(p[0])) && Number.isFinite(Number(p[1])));
@@ -197,6 +216,10 @@ export function normalizeOp(raw: unknown, i: number, problems: string[] | null =
   for (const [k, ps] of Object.entries(spec.params)) params[k] = normParam(ps, src[k], `${name}.${k}`, problems);
   for (const k of Object.keys(src)) if (k !== "op" && k !== "on" && k !== "params" && !(k in spec.params)) problems?.push(`${name}: unknown parameter "${k}" (has ${Object.keys(spec.params).join(", ")})`);
   const on = src.on === undefined || src.on === null ? true : src.on !== false;
+  if (name === "gen") {
+    if (!params.mask) problems?.push(`gen: say what to edit in mask ("person", "sky", "all" or "selection")`);
+    if (params.kind === "fill" && !params.prompt) problems?.push(`gen: a fill needs a prompt saying what should be there`);
+  }
   return { op: name as OpName, on, params };
 }
 
@@ -319,6 +342,7 @@ export function pack(o: Op, frame: FrameInfo): Packed {
       };
     }
     case "crop":
+    case "gen":
       return { f: {} };
   }
 }

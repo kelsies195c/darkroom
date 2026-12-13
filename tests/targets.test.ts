@@ -9,9 +9,9 @@ focus = Section("Focus", [Knob("Blur", $amount, 0, 1)])`;
 describe("state targets and the draggable focus", () => {
   it("knows which recipe parameter each $state moves", () => {
     const t = stateTargets(fallbackRack());
-    expect(t.$shadows).toEqual([{ op: "tone", key: "shadows" }]);
-    expect(t.$exposure).toEqual([{ op: "exposure", key: "ev" }]);
-    expect(t.$temp).toEqual([{ op: "wb", key: "temp" }]);
+    expect(t.$shadows).toMatchObject([{ op: "tone", key: "shadows" }]);
+    expect(t.$exposure).toMatchObject([{ op: "exposure", key: "ev" }]);
+    expect(t.$temp).toMatchObject([{ op: "wb", key: "temp" }]);
   });
 
   it("binds the blur centre to $focusX / $focusY and keeps the program valid", () => {
@@ -22,7 +22,7 @@ describe("state targets and the draggable focus", () => {
     const blur = evaluateProgram(p, { $focusX: 0.7, $focusY: 0.3 }).ops.find((o) => o.op === "blur")!;
     expect(blur.params.x).toBe(0.7);
     expect(blur.params.y).toBe(0.3);
-    expect(stateTargets(p).$focusX).toEqual([{ op: "blur", key: "x" }]);
+    expect(stateTargets(p).$focusX).toMatchObject([{ op: "blur", key: "x" }]);
     // idempotent, and a program without blur is untouched
     expect(bindFocus(p)).toBe(p);
     expect(bindFocus(fallbackRack())).toBe(fallbackRack());
