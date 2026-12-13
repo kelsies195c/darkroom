@@ -188,6 +188,26 @@ async function settle(page) {
     return [img.width, img.height];
   }, fs.readFileSync(file).toString("base64"));
   ok("export is full resolution", dims[0] === 2000 || dims[1] === 2000, { dims, file: path.basename(file) });
+  // share link: copy it, open it in a fresh tab: the same look on that tab's photo, 0 model calls
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: URL });
+  let link = "";
+  page.once("dialog", async (d) => {
+    link = d.defaultValue();
+    await d.dismiss();
+  });
+  await page.click(".rack-foot >> text=Copy link");
+  await page.waitForTimeout(500);
+  if (!link) link = await page.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+  const sharedTitle = await page.textContent(".rack-title");
+  const tab = await ctx.newPage();
+  await tab.goto(link, { waitUntil: "networkidle" });
+  await tab.waitForSelector(".rack-title", { timeout: 30000 });
+  await tab.waitForTimeout(1500);
+  await tab.screenshot({ path: path.join(OUT, "shared-link-1440.jpg"), type: "jpeg", quality: 82 });
+  ok("a share link opens the same look with 0 model calls", (await tab.textContent(".rack-title")) === sharedTitle && (await calls(tab)) === 0, { chars: link.length, title: sharedTitle });
+  ok("the share link carries no photo", !/samples|data:image|blob:/.test(decodeURIComponent(link)) && link.length < 4000);
+  await tab.close();
+
   ok("no page errors", errors.length === 0, errors.slice(0, 3));
   await ctx.close();
 

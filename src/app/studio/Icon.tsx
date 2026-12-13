@@ -9,6 +9,7 @@ const P: Record<string, string> = {
   stop: "M7 7h10v10H7z",
   split: "M9 6l-4 6 4 6 M15 6l4 6-4 6",
   bookmark: "M7 4h10v16l-5-4-5 4z",
+  link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1 M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
 };
 
 export function Icon({ name }: { name: keyof typeof P | string }) {

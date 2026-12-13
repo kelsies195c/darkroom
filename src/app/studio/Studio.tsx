@@ -20,6 +20,10 @@ import { Batch } from "./Batch";
 import { ProgramView } from "./ProgramView";
 import { Icon } from "./Icon";
 import { Roll, type Mood } from "./Roll";
+import { Pins } from "./Pins";
+import { decodeLook, encodeLook, LINK_PREFIX } from "@/lib/share";
+import { findFaults, type Fault } from "@/engine/faults";
+import type { Img } from "@/engine/cpu";
 
 type Replay = { id: string; sample: string; prompt: string; chunks: [number, string][]; follow?: Recording[] };
 const replays = (REPLAYS as unknown as Replay[]).map((r) => ({
@@ -68,6 +72,9 @@ export default function Studio() {
   const holdRef = useRef(false);
   const wipeSetter = useRef<((v: number) => void) | null>(null);
   const statsRef = useRef<ImageStats | null>(null);
+  const editedRef = useRef<{ img: Img; stats: ImageStats } | null>(null);
+  const [faults, setFaults] = useState<Fault[]>([]);
+  const [pinsOn, setPinsOn] = useState(true);
   const statsSubs = useRef(new Set<() => void>());
   const contextRef = useRef<{ text: string; stats: ImageStats } | null>(null);
   const frameTimes = useRef<number[]>([]);
@@ -125,6 +132,13 @@ export default function Studio() {
   const statsTimer = useRef(0);
   const fit = useRef({ w: 0, h: 0 });
 
+  const subscribeEdited = useCallback((f: () => void) => {
+    statsSubs.current.add(f);
+    return () => {
+      statsSubs.current.delete(f);
+    };
+  }, []);
+
   const updateStats = useCallback(() => {
     const p = pipeRef.current;
     const src = p?.sourceSize;
@@ -132,7 +146,9 @@ export default function Studio() {
     const out = p.outputSize(opsRef.current);
     const s = Math.min(1, STATS_EDGE / Math.max(out.w, out.h));
     p.render(opsRef.current, { offscreen: true, width: Math.max(1, Math.round(out.w * s)), height: Math.max(1, Math.round(out.h * s)) });
-    statsRef.current = computeStats(p.readPixels(), out.w, out.h);
+    const img = p.readPixels();
+    statsRef.current = computeStats(img, out.w, out.h);
+    editedRef.current = { img, stats: statsRef.current };
     statsSubs.current.forEach((f) => f());
   }, []);
 
@@ -217,8 +233,12 @@ export default function Studio() {
         // the context the model gets: stats of the untouched photo
         const s = Math.min(1, STATS_EDGE / Math.max(preview.width, preview.height));
         p.render([], { offscreen: true, width: Math.max(1, Math.round(preview.width * s)), height: Math.max(1, Math.round(preview.height * s)) });
-        const stats = computeStats(p.readPixels(), full.width, full.height);
+        const px = p.readPixels();
+        const stats = computeStats(px, full.width, full.height);
         contextRef.current = { text: contextText(stats), stats };
+        editedRef.current = null;
+        setFaults(findFaults(px, stats));
+        setPinsOn(true);
         fit.current = { w: 0, h: 0 };
         requestDraw();
         return full;
@@ -494,6 +514,35 @@ export default function Studio() {
     [push],
   );
 
+  // #look=<token>: a shared look, applied to whatever photo is open once it is in (0 model calls)
+  const sharedRef = useRef<Promise<Preset | null> | "none" | null>(null);
+  useEffect(() => {
+    if (sharedRef.current === null) {
+      sharedRef.current = location.hash.startsWith(LINK_PREFIX) ? decodeLook(location.hash.slice(LINK_PREFIX.length)) : "none";
+      if (sharedRef.current !== "none") window.history.replaceState(null, "", location.pathname + location.search);
+    }
+    if (!photo || sharedRef.current === "none") return;
+    const pending = sharedRef.current;
+    sharedRef.current = "none";
+    void pending.then((p) => {
+      if (!p) return flash("That link doesn't hold a look Darkroom can use.", "warn");
+      applyPreset(p);
+      flash(`Opened the shared look “${p.name}”. A link carries the look, never a photo: this is yours.`);
+    });
+  }, [photo, applyPreset, flash]);
+
+  const copyLink = useCallback(async () => {
+    const l = lookRef.current;
+    if (!l?.program) return;
+    const url = `${location.origin}${location.pathname}${LINK_PREFIX}${await encodeLook(titleRef.current || "Shared look", l.program, stateStore.get())}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      flash("Link copied. It carries the look and the knob positions, never the photo.");
+    } catch {
+      window.prompt("Copy this link. It carries the look, never the photo.", url);
+    }
+  }, [flash, stateStore]);
+
   const saveLook = useCallback(
     (name?: string) => {
       const l = lookRef.current;
@@ -649,6 +698,8 @@ export default function Studio() {
       } else if (e.key === "/") {
         e.preventDefault();
         promptRef.current?.focus();
+      } else if (e.key.toLowerCase() === "p") {
+        setPinsOn((v) => !v);
       } else if (e.key === "Escape") {
         setExportOpen(false);
         setPhotosOpen(false);
@@ -698,6 +749,8 @@ export default function Studio() {
 
   const program = stream ?? look?.program ?? null;
   const streaming = stream !== null;
+  // pins are placed in source coordinates: a crop moves the frame, so they step aside
+  const cropped = opsRef.current.some((o) => o.op === "crop" && o.on);
   // Roll cheers for a moment when a look lands
   const [cheer, setCheer] = useState(false);
   useEffect(() => {
@@ -897,6 +950,18 @@ export default function Studio() {
             )}
             {developing && <div className="develop" aria-hidden />}
             {photo && (
+              <Pins
+                faults={faults}
+                edited={() => editedRef.current}
+                subscribe={subscribeEdited}
+                show={pinsOn}
+                hidden={streaming || wipe > 0.02 || cropped}
+                busy={!!busy}
+                onToggle={() => setPinsOn((v) => !v)}
+                onFix={(f) => submit(f.fix)}
+              />
+            )}
+            {photo && (
               <p className="edge" aria-hidden>
                 <span className="edge-n">{cursor + 1}A</span>
                 <span className="edge-t">{history[cursor]?.label ?? "Original"}</span>
@@ -1011,7 +1076,9 @@ export default function Studio() {
               <div className="hello">
                 <Roll mood={mood} size={84} />
                 <p className="bubble">
-                  Hi, I&apos;m Roll. Tell me how this photo should feel, and I&apos;ll develop it and hand you the controls.
+                  {faults.length
+                    ? `Hi, I'm Roll. I pinned ${faults.length === 1 ? "one thing" : `${faults.length} things`} on this photo: tap a pin and I'll fix just that. Or tell me how it should feel.`
+                    : "Hi, I'm Roll. Tell me how this photo should feel, and I'll develop it and hand you the controls."}
                 </p>
               </div>
               <h2>Looks I developed earlier</h2>
@@ -1038,6 +1105,9 @@ export default function Studio() {
           <div className="rack-foot">
             <button type="button" className="btn" data-variant="secondary" onClick={() => saveLook()}>
               <Icon name="bookmark" /> Save look
+            </button>
+            <button type="button" className="btn" data-variant="secondary" onClick={() => void copyLink()} title="A link to this look: the program and the knob positions, never the photo">
+              <Icon name="link" /> Copy link
             </button>
             <span className="rack-foot-note">Turning knobs makes no model calls</span>
           </div>
