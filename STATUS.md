@@ -109,7 +109,8 @@ setup: [`docs/GENERATIVE.md`](docs/GENERATIVE.md). Decisions: `NOTES.md`. Judge 
   - presets and links without gen;
   - the local endpoint client with a mocked fetch: success, timeout, missing endpoint → the run-it-locally message,
     upstream error;
-  - replay loading.
+  - replay loading: every recorded fill is on disk, and every fill a recorded look asks for has its recording and 4
+    versions.
 - `node scripts/e2e-gen.cjs`, production build, one muted headless Chromium:
   - **no endpoint (hosted mode): 18/18 pass.**
   - **local endpoint: 15/15 pass.** This run predates the painted-selection check, which the hosted run includes.
