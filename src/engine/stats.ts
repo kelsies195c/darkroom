@@ -73,8 +73,8 @@ export function computeStats(img: Img, width = img.w, height = img.h): ImageStat
   const name = hue < 15 || hue >= 345 ? "red" : hue < 45 ? "orange/amber" : hue < 70 ? "yellow" : hue < 160 ? "green" : hue < 200 ? "cyan" : hue < 260 ? "blue" : hue < 300 ? "purple" : "magenta";
   const cast =
     hsv[1] < 0.08 ? "neutral" : `${hsv[1] > 0.3 ? "strong " : hsv[1] < 0.15 ? "slight " : ""}${name} cast${hsv[1] > 0.3 && name === "orange/amber" ? " (tungsten light)" : ""}`;
-  // the wb.temp that would neutralise red/blue (see the wb op: r *= 1 + 0.3t, b *= 1 - 0.3t)
-  const t = (balance[2] - balance[0]) / (0.3 * Math.max(1e-4, balance[0] + balance[2]));
+  // the wb.temp that would neutralise red/blue (see the wb op: r *= 1 + 0.45t, b *= 1 - 0.45t)
+  const t = (balance[2] - balance[0]) / (0.45 * Math.max(1e-4, balance[0] + balance[2]));
   const meanLin = sumLinL / n;
   const dominant = [...buckets.values()]
     .sort((a, b) => b.n - a.n)

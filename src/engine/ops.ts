@@ -253,7 +253,7 @@ export function pack(o: Op, frame: FrameInfo): Packed {
     case "wb": {
       const t = n("temp") / 100;
       const g = n("tint") / 100;
-      const m: Vec3 = [1 + 0.3 * t, 1 - 0.25 * g, 1 - 0.3 * t];
+      const m: Vec3 = [1 + 0.45 * t, 1 - 0.25 * g, 1 - 0.45 * t];
       const l = luma(m);
       return { f: { mul: [m[0] / l, m[1] / l, m[2] / l] } };
     }

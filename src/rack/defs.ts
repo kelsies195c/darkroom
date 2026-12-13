@@ -18,7 +18,7 @@ export const COMPONENT_DEFS = {
   Rack: {
     description:
       "The whole rack (root). title: 1-4 words naming the look. note: one short line on what the edit does to THIS photo. recipe: the ordered op list statement. children: the Sections.",
-    props: z.object({ title: z.string(), note: z.any().optional(), recipe: z.any(), children: nodes }),
+    props: z.object({ title: z.string(), note: z.any(), recipe: z.any(), children: nodes }),
   },
   Section: {
     description: "A titled group of controls, e.g. Section(\"Film\", [row]). Titles 1-2 words.",
