@@ -44,7 +44,12 @@ function Status({ layer }: { layer: LayerState }) {
   if (layer.status === "working") return <span className="gen-st" data-busy>{layer.progress ?? "Working…"}</span>;
   if (layer.status === "error") return <span className="gen-st" data-err role="alert">{layer.error}</span>;
   if (layer.status === "needs-selection") return <span className="gen-st" data-err>{layer.error}</span>;
-  if (layer.status === "needs-endpoint") return <span className="gen-st" data-err>Needs the local GPU. See the note below.</span>;
+  if (layer.status === "needs-endpoint")
+    return (
+      <span className="gen-st" data-err>
+        Fills run on a local GPU, and none is connected here. Run <code>scripts/gen-local.sh</code>, then start Darkroom with <code>DARKROOM_GEN_URL</code>.
+      </span>
+    );
   if (layer.status === "done" && layer.source)
     return (
       <span className="gen-st" data-src={layer.source}>

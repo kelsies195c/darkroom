@@ -31,6 +31,11 @@ const settled = (page, timeout = 300000) =>
     null,
     { timeout, polling: 500 },
   );
+// screenshots wait for the print's develop reveal to finish
+const shot = async (page, o) => {
+  await page.waitForTimeout(3000);
+  await page.screenshot(o);
+};
 const hasLayers = (page) => page.evaluate(() => window.__darkroomGen.hasLayers);
 
 async function replay(page, id, fresh = false) {
@@ -60,7 +65,7 @@ async function replay(page, id, fresh = false) {
     ok(`${id}: the rack says so`, (await page.textContent(".rack")).includes("On your device"));
     if (id === "street-tourists") {
       ok('word mask "person" found areas', l[0].chips >= 2, { chips: l[0].chips });
-      await page.screenshot({ path: path.join(OUT, "removal-street-1440.png") });
+      await shot(page, { path: path.join(OUT, "removal-street-1440.png") });
     }
   }
 
@@ -76,7 +81,7 @@ async function replay(page, id, fresh = false) {
     await settled(page).catch(() => {});
     const l = await layers(page);
     ok("typed removal (live model) ran on the device", l.some((x) => x.kind === "remove" && x.status === "done" && x.source === "device"), l);
-    await page.screenshot({ path: path.join(OUT, "removal-indoor-1440.png") });
+    await shot(page, { path: path.join(OUT, "removal-indoor-1440.png") });
   }
 
   // undo through the drying line, then forward again (from the cache, no new work)
@@ -102,12 +107,12 @@ async function replay(page, id, fresh = false) {
     await page.mouse.down();
     for (let k = 0; k <= 20; k++) await page.mouse.move(r.x + r.width * (0.27 + 0.11 * (k / 20)), r.y + r.height * (0.64 + 0.04 * Math.sin(k)));
     await page.mouse.up();
-    await page.screenshot({ path: path.join(OUT, "brush-1440.png") });
+    await shot(page, { path: path.join(OUT, "brush-1440.png") });
     await page.click(".brush-bar >> text=Use selection");
     await page.waitForFunction(() => { const l = window.__darkroomGen.snapshot().layers[0]; return l.brushed && l.status === "done"; }, null, { timeout: 120000 });
     await page.waitForTimeout(800);
     ok("a painted selection is removed on the device", (await layers(page))[0].source === "device");
-    await page.screenshot({ path: path.join(OUT, "removal-brushed-1440.png") });
+    await shot(page, { path: path.join(OUT, "removal-brushed-1440.png") });
   }
 
   // full-resolution export with the layer in it
@@ -131,7 +136,7 @@ async function replay(page, id, fresh = false) {
       ok(`${id}: fill made on the local GPU`, l.some((x) => x.kind === "fill" && x.status === "done" && x.source === "local"), l);
       ok(`${id}: labelled as local`, (await page.textContent(".rack")).includes("local GPU"));
     }
-    await page.screenshot({ path: path.join(OUT, "fill-local-1440.png") });
+    await shot(page, { path: path.join(OUT, "fill-local-1440.png") });
   } else {
     for (const id of ["lake-sunset", "dog-snow"]) {
       await replay(page, id);
@@ -140,7 +145,7 @@ async function replay(page, id, fresh = false) {
       ok(`${id}: labelled as recorded`, (await page.textContent(".rack")).includes("Recorded on a local GPU with FLUX.2 klein"));
       if (id === "lake-sunset") {
         ok('word mask "sky" is a region', true);
-        await page.screenshot({ path: path.join(OUT, "fill-recorded-1440.png") });
+        await shot(page, { path: path.join(OUT, "fill-recorded-1440.png") });
         // its recorded versions, picked from the grid
         await page.click(".variations >> text=/Make 4/");
         await page.waitForFunction(() => window.__darkroomGen.snapshot().layers[0].variations.every((v) => v.status !== "waiting"), null, { timeout: 60000 });
@@ -149,7 +154,7 @@ async function replay(page, id, fresh = false) {
         await page.click(".var-cell >> nth=2");
         await settled(page);
         await page.waitForTimeout(800);
-        await page.screenshot({ path: path.join(OUT, "fill-versions-1440.png") });
+        await shot(page, { path: path.join(OUT, "fill-versions-1440.png") });
       }
     }
     // a fill with no recording and no GPU: the message, never a fake result
@@ -164,16 +169,16 @@ async function replay(page, id, fresh = false) {
     const l = await layers(page);
     ok("typed fill without a GPU gets the run-it-locally message", l.some((x) => x.kind === "fill" && x.status === "needs-endpoint") && (await page.textContent(".rack")).includes("Run it locally"), l);
     ok("and no fill was faked", !(await page.evaluate(() => window.__darkroomGen.snapshot().layers.some((x) => x.spec.kind === "fill" && x.status === "done"))));
-    await page.screenshot({ path: path.join(OUT, "fill-needs-gpu-1440.png") });
+    await shot(page, { path: path.join(OUT, "fill-needs-gpu-1440.png") });
   }
 
   // ---- 390 px
   await page.setViewportSize({ width: 390, height: 844 });
   await replay(page, endpoint.local ? "street-tourists" : "lake-sunset");
-  await page.screenshot({ path: path.join(OUT, `${endpoint.local ? "removal" : "fill-recorded"}-390.png`) });
+  await shot(page, { path: path.join(OUT, `${endpoint.local ? "removal" : "fill-recorded"}-390.png`) });
   await page.evaluate(() => document.querySelector(".mask-picker, .gen-card")?.scrollIntoView({ block: "center" }));
   await page.waitForTimeout(400);
-  await page.screenshot({ path: path.join(OUT, `${endpoint.local ? "removal" : "fill-recorded"}-390-rack.png`) });
+  await shot(page, { path: path.join(OUT, `${endpoint.local ? "removal" : "fill-recorded"}-390-rack.png`) });
 
   fs.writeFileSync(path.join(OUT, `e2e-gen-${endpoint.local ? "local" : "hosted"}.json`), `${JSON.stringify(report, null, 2)}\n`);
   const failed = Object.entries(report.checks).filter(([, v]) => !v.pass);
