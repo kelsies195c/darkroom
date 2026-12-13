@@ -53,6 +53,16 @@ describe("the gen op", () => {
     expect(guardProgram(PROGRAM).problems).toEqual([]);
   });
 
+  it("a removal-only rack passes the guard: its MaskPicker is the control", () => {
+    const p = `root = Rack("Remove Tourists", "People out.", recipe, [people, compare])
+$peopleMask = "person"
+$wipe = 0
+recipe = [{op: "gen", kind: "remove", mask: $peopleMask}]
+people = Section("People", [MaskPicker("Remove", $peopleMask), ReplayNote()])
+compare = Section("Compare", [BeforeAfter($wipe)])`;
+    expect(guardProgram(p).problems).toEqual([]);
+  });
+
   it("asks the image model for the area only", () => {
     expect(editPrompt("fill", "the sky", "a sunset")).toMatch(/where the sky is, show a sunset\. Keep everything that is not sky/);
     expect(editPrompt("fill", "not dog", "a snowy field")).toMatch(/keep the dog exactly as it is and change everything around it to a snowy field/);

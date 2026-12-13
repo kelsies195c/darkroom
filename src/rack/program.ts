@@ -156,7 +156,9 @@ export function guardProgram(program: string): GuardResult {
     const moved = evaluateProgram(program, { [c.target]: nudge(e.state[c.target]) });
     if (JSON.stringify(moved.raw) === base) problems.push(`${c.component}("${c.label}") does nothing: ${c.target} is not used in the recipe.`);
   }
-  if (e.controls.filter((c) => c.component !== "BeforeAfter").length === 0) problems.push("The rack has no controls bound to the recipe.");
+  // a content-edit rack's controls are its gen parts (a MaskPicker for a removal), which aren't look controls
+  if (!e.ops.some((o) => o.op === "gen") && e.controls.filter((c) => c.component !== "BeforeAfter").length === 0)
+    problems.push("The rack has no controls bound to the recipe.");
   return { problems: [...new Set(problems)].slice(0, 10), fatal: e.ok && e.ops.length ? null : "no usable recipe", evaluated: e };
 }
 
