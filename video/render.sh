@@ -9,7 +9,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here"
 STEPS="${STEPS:-prep render mix frames}"
 LOCK="${RENDER_LOCK:?set RENDER_LOCK to the shared render lock file}"
-LIMIT=(flock "$LOCK" systemd-run --user --scope -q -p CPUQuota=200% -p MemoryMax=${RENDER_MEM:-3G} nice -n 19)
+LIMIT=(flock "$LOCK" systemd-run --user --scope -q -p CPUQuota=300% -p MemoryMax=${RENDER_MEM:-3G} nice -n 19 ionice -c3)
 if [[ -n "${FILM:-}" ]]; then
   TLF=timeline-$FILM.json COMP=story-$FILM SILENT=work/story-$FILM-silent.mp4 OUT=out/darkroom-demo-$FILM.mp4 TAG=-$FILM
 else
@@ -41,7 +41,7 @@ if step mix; then
 fi
 if step frames; then
   rm -rf work/frames$TAG && mkdir -p work/frames$TAG
-  "${LIMIT[@]}" ffmpeg -nostdin -v error -i "$OUT" -vf "fps=1/2,scale=960:-2" -q:v 3 -start_number 0 work/frames$TAG/t%02d.jpg
+  "${LIMIT[@]}" ffmpeg -nostdin -v error -threads 3 -i "$OUT" -vf "fps=1/2,scale=960:-2" -q:v 3 -start_number 0 work/frames$TAG/t%02d.jpg
   ls work/frames$TAG | wc -l | xargs echo "review frames:"
 fi
 ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT" 2>/dev/null | xargs echo "$OUT"

@@ -17,7 +17,7 @@ TL = json.load(open(os.path.join(here, "film", "src", f"timeline-{F}.json" if F 
 src_dir = os.path.join(here, "takes")
 out_dir = os.path.join(here, "film", "public", "clips", *([F] if F else []))
 os.makedirs(out_dir, exist_ok=True)
-LIMIT = ["systemd-run", "--user", "--scope", "-q", "-p", "CPUQuota=200%", "-p", "MemoryMax=3G", "nice", "-n", "19"]
+LIMIT = ["systemd-run", "--user", "--scope", "-q", "-p", "CPUQuota=300%", "-p", "MemoryMax=3G", "nice", "-n", "19", "ionice", "-c3"]
 DPR = 2
 
 
@@ -35,6 +35,6 @@ for name, b in TL["beats"].items():
     out = os.path.join(out_dir, f"{name}.mp4")
     subprocess.run(LIMIT + ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", os.path.join(src_dir, b["take"], "master.mp4"),
                             "-filter_complex", graph, "-map", "[o]", "-an", "-c:v", "libx264", "-preset", "medium",
-                            "-crf", "13", "-g", "15", "-pix_fmt", "yuv420p", out], check=True)
+                            "-crf", "13", "-g", "15", "-pix_fmt", "yuv420p", "-threads", "3", out], check=True)
     d = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out], capture_output=True, text=True).stdout.strip()
     print(f"{name}: {ow}x{oh}, {d} s (planned {sum((e - a) / r for a, e, r in segs):.2f} s)")

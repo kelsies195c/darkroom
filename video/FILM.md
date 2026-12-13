@@ -1,5 +1,30 @@
 # Demo film
 
+## Film v4: problems first
+
+`video/out/darkroom-demo-v4.mp4`: 62.7 s, 1920×1080, 30 fps, H.264 + AAC, no voice, the same CC0 music ("Chill lofi inspired" by omfgdude) as the whole soundtrack (measured -13.9 LUFS integrated, true peak -1.4 dBFS). v1–v3 are untouched.
+
+v3 explained the product; v4 tells one evening of photo problems and lets the app handle each one. Each beat opens on a problem in a huge two-line headline (the second line in the safelight accent), with a clock in the corner. The footage is the real app, darkened, with a push-in and a band of light over the line that matters. The model-call counter appears only where it proves something. The ending flips from dark to light: what you keep or share, then the end card. The music is about 105 BPM (0.57 s a beat) and starts on its first beat, so every beat is a whole number of music beats and every cut lands on one. No beat is over 7 s; the code beat is 4.6 s.
+
+The takes are the v3 ones (re-taken without the problem pins), recorded from this branch with a live model and `DARKROOM_GEN_URL` pointing at a local stable-diffusion.cpp server. Nothing is sped up; cuts only skip model waits, GPU waits and develop flashes, and the source note says so.
+
+| Time | Beat | Headline | On screen | Source |
+|---|---|---|---|---|
+| 0.0–4.6 s | orange | Dinner looked cosy. / *The photo came out orange.* (6:42 PM) | The dark orange indoor sample, pushed in; "fix this dark, orange indoor shot" is typed. | v2-hook |
+| 4.6–9.1 s | rack | Say what's wrong. / *Get controls for it.* | The rack streams in (Light, Tone) and the photo develops; light band on the new rack. | v2-hook, live model, wait and flash cut |
+| 9.1–13.7 s | code | The model writes / *the interface.* | Program tab and Controls tab side by side as the same reply streams; band on the `Curve(...)` line and the Film curve it became. | v3-prog + v3-ctl, one recorded reply at its real timing |
+| 13.7–19.4 s | film | Too crisp for a memory? / *Make it 90s film.* (7:31 PM) | 90s Film rack, push in on Grain; the knob is turned. Counter 0. | v2-film, recorded reply, knob live |
+| 19.4–25.1 s | tourists | The street is full / *of tourists.* (8:12 PM) | "remove the tourists"; person 1–4 chips; band on the chips. | v3-remove, live model, FLUX.2 klein on a local GPU, waits cut |
+| 25.1–30.2 s | paint | It missed two? / *Paint over them.* | The brush paints the two people the word mask missed; they are gone. | v3-remove |
+| 30.2–35.9 s | sky | A plain blue sky. / *Ask for a sunset.* (9:20 PM) | "replace the sky with a sunset"; the sunset lands; band on the sky. | v3-sky, live model, local GPU, waits cut |
+| 35.9–41.0 s | versions | Not quite it? / *Pick another version.* | Make 4 versions; four sunsets; band on the row. | v3-sky |
+| 41.0–47.3 s | control | Missing a control? / *Ask, and it's there.* (10:31 PM) | "add a vignette I can control" under the 90s rack; the Vignette knob appears, ringed new, and is turned. | v3-follow, live model, wait and flash cut |
+| 47.3–52.4 s | batch | Four more photos. / *Same look. Zero calls.* (11:05 PM) | Save look; Batch… renders 4 other samples. Counter 0. | v2-film |
+| 52.4–57.0 s | keep | Keep the look. / *Or share it.* (11:58 PM) | Light: a print of the 90s result with Save look, Copy link, Batch… | a still from v2-film |
+| 57.0–62.7 s | end | Darkroom. Ask for a look. / Get the *controls* for it. | Roll, "Built with OpenUI · the model writes the interface", master.d1irw2e58xkecg.amplifyapp.com · github.com/kelsies195c/darkroom |  |
+
+Rebuild v4: `python3 -I timeline-v4.py`, then `FILM=v4 RENDER_LOCK=<shared lock> ./render.sh` (no voice step; `mix.py` uses the music alone when the timeline has no voice lines and normalises to the timeline's `lufs`).
+
 ## Film v3: OpenUI first
 
 `video/out/darkroom-demo-v3.mp4`: 61.9 s, 1920×1080, 30 fps, H.264 + AAC, voice Kokoro af_heart (`vo/lines-v3.json`), the same CC0 music bed. v1 and v2 are untouched.

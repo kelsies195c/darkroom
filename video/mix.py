@@ -24,11 +24,12 @@ F = os.environ.get("FILM", "")  # v2, v3: timeline-<F>.json and the vo/<F>-*.wav
 TL = json.load(open(os.path.join(here, "film", "src", f"timeline-{F}.json" if F else "timeline.json")))
 os.makedirs(work, exist_ok=True)
 DUR = TL["duration"]
-NICE = ["systemd-run", "--user", "--scope", "-q", "-p", "CPUQuota=200%", "-p", "MemoryMax=3G", "nice", "-n", "19"]
+NICE = ["systemd-run", "--user", "--scope", "-q", "-p", "CPUQuota=300%", "-p", "MemoryMax=3G", "nice", "-n", "19", "ionice", "-c3"]
+LUFS = TL.get("lufs", -16)  # v4: -14, music only
 
 
 def ff(*args):
-    subprocess.run(NICE + ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", *args], check=True)
+    subprocess.run(NICE + ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-threads", "3", "-y", *args], check=True)
 
 
 def lufs(path, extra=None):
@@ -39,6 +40,31 @@ def lufs(path, extra=None):
     peak = re.search(r"Peak:\s+(-?[0-9.inf]+) dBFS", summary)
     return i, (peak.group(1) if peak else "?")
 
+
+def finish(summed):
+    """normalise to the film's loudness (two-pass loudnorm, true peak -1.5 dB) and put it under the picture"""
+    err = subprocess.run(NICE + ["ffmpeg", "-nostdin", "-hide_banner", "-i", summed, "-af",
+                                 f"loudnorm=I={LUFS}:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"],
+                         capture_output=True, text=True).stderr
+    m = json.loads(err[err.rfind("{"):err.rfind("}") + 1])
+    final_audio = os.path.join(work, "final.wav")
+    ff("-i", summed, "-af",
+       f"loudnorm=I={LUFS}:TP=-1.5:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}"
+       f":measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true", "-ar", "48000", final_audio)
+    ff("-i", picture, "-i", final_audio, "-map", "0:v", "-map", "1:a", "-map_metadata", "-1", "-map_chapters", "-1", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+       "-shortest", "-movflags", "+faststart", out)
+    i, peak = lufs(out)
+    print(f"final: {i:.1f} LUFS integrated, peak {peak} dBFS -> {out}")
+
+
+OFF = TL["music"].get("offset", 0.0)
+if not TL["vo"]:
+    # no voice (v4): the music is the soundtrack, cut so its beats land on the film's cuts
+    fo = TL["music"]["fadeOut"]
+    bed = os.path.join(work, "bed.wav")
+    ff("-i", music, "-af", f"atrim={OFF}:{OFF + DUR},asetpts=N/SR/TB,afade=t=in:d=0.4,afade=t=out:st={DUR - fo}:d={fo}", "-ar", "48000", "-ac", "2", bed)
+    finish(bed)
+    sys.exit(0)
 
 # 1. Voice lines.
 lines = []
@@ -88,15 +114,4 @@ for a, b in during:
 print("ducking under the voice: " + ", ".join(f"{r:.1f}" for r in red) + " dB")
 summed = os.path.join(work, "sum.wav")
 ff("-i", ducked, "-i", vo_bus, "-filter_complex", "[0:a][1:a]amix=inputs=2:normalize=0:duration=first[o]", "-map", "[o]", summed)
-err = subprocess.run(NICE + ["ffmpeg", "-nostdin", "-hide_banner", "-i", summed, "-af",
-                             "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"],
-                     capture_output=True, text=True).stderr
-m = json.loads(err[err.rfind("{"):err.rfind("}") + 1])
-final_audio = os.path.join(work, "final.wav")
-ff("-i", summed, "-af",
-   f"loudnorm=I=-16:TP=-1.5:LRA=11:measured_I={m['input_i']}:measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}"
-   f":measured_thresh={m['input_thresh']}:offset={m['target_offset']}:linear=true", "-ar", "48000", final_audio)
-ff("-i", picture, "-i", final_audio, "-map", "0:v", "-map", "1:a", "-map_metadata", "-1", "-map_chapters", "-1", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-   "-shortest", "-movflags", "+faststart", out)
-i, peak = lufs(out)
-print(f"final: {i:.1f} LUFS integrated, peak {peak} dBFS -> {out}")
+finish(summed)
