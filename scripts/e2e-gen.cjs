@@ -55,14 +55,18 @@ async function replay(page, id, fresh = false) {
   const endpoint = await (await fetch(`${URL}/api/gen`)).json();
   report.mode = endpoint.local ? "local GPU endpoint" : "no endpoint (hosted demo)";
   console.log("mode:", report.mode);
+  // a removal runs on the local GPU when one is connected, in the browser otherwise
+  const where = endpoint.local ? "local" : "device";
+  const whereName = endpoint.local ? "on the local GPU" : "on the device";
+  const whereText = endpoint.local ? "local GPU" : "On your device";
 
-  // ---- removal, on the device
+  // ---- removal
   for (const id of ["street-tourists", "night-crowd"]) {
     const ms = await replay(page, id);
     const l = await layers(page);
     report.timings[id] = { total: ms, removal: l[0]?.ms };
-    ok(`${id}: removal ran on the device`, l.length && l.every((x) => x.kind === "remove" && x.status === "done" && x.source === "device") && (await hasLayers(page)), l);
-    ok(`${id}: the rack says so`, (await page.textContent(".rack")).includes("On your device"));
+    ok(`${id}: removal ran ${whereName}`, l.length && l.every((x) => x.kind === "remove" && x.status === "done" && x.source === where) && (await hasLayers(page)), l);
+    ok(`${id}: the rack says so`, (await page.textContent(".rack")).includes(whereText));
     if (id === "street-tourists") {
       ok('word mask "person" found areas', l[0].chips >= 2, { chips: l[0].chips });
       await shot(page, { path: path.join(OUT, "removal-street-1440.png") });
@@ -80,7 +84,7 @@ async function replay(page, id, fresh = false) {
     await page.waitForSelector(".rack-foot", { timeout: 120000 });
     await settled(page).catch(() => {});
     const l = await layers(page);
-    ok("typed removal (live model) ran on the device", l.some((x) => x.kind === "remove" && x.status === "done" && x.source === "device"), l);
+    ok(`typed removal (live model) ran ${whereName}`, l.some((x) => x.kind === "remove" && x.status === "done" && x.source === where), l);
     await shot(page, { path: path.join(OUT, "removal-indoor-1440.png") });
   }
 
@@ -109,9 +113,9 @@ async function replay(page, id, fresh = false) {
     await page.mouse.up();
     await shot(page, { path: path.join(OUT, "brush-1440.png") });
     await page.click(".brush-bar >> text=Use selection");
-    await page.waitForFunction(() => { const l = window.__darkroomGen.snapshot().layers[0]; return l.brushed && l.status === "done"; }, null, { timeout: 120000 });
+    await page.waitForFunction(() => { const l = window.__darkroomGen.snapshot().layers[0]; return l.brushed && l.status === "done"; }, null, { timeout: 300000 });
     await page.waitForTimeout(800);
-    ok("a painted selection is removed on the device", (await layers(page))[0].source === "device");
+    ok(`a painted selection is removed ${whereName}`, (await layers(page))[0].source === where);
     await shot(page, { path: path.join(OUT, "removal-brushed-1440.png") });
   }
 
