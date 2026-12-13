@@ -19,6 +19,7 @@ import REPLAYS from "@/data/replays.json";
 import { Batch } from "./Batch";
 import { ProgramView } from "./ProgramView";
 import { Icon } from "./Icon";
+import { Roll, type Mood } from "./Roll";
 
 type Replay = { id: string; sample: string; prompt: string; chunks: [number, string][]; follow?: Recording[] };
 const replays = (REPLAYS as unknown as Replay[]).map((r) => ({
@@ -697,6 +698,15 @@ export default function Studio() {
 
   const program = stream ?? look?.program ?? null;
   const streaming = stream !== null;
+  // Roll cheers for a moment when a look lands
+  const [cheer, setCheer] = useState(false);
+  useEffect(() => {
+    if (!look || streaming) return;
+    setCheer(true);
+    const t = setTimeout(() => setCheer(false), 2600);
+    return () => clearTimeout(t);
+  }, [look?.key, streaming]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mood: Mood = error ? "oops" : busy || streaming ? "busy" : cheer ? "happy" : "idle";
   const sourceLabel = !look
     ? ""
     : streaming || busy
@@ -714,7 +724,7 @@ export default function Studio() {
     <div className="studio" data-sheet={sheet} data-drop={drop || undefined} data-rail={presets.length ? "on" : undefined}>
       <header className="topbar">
         <div className="brand">
-          <span className="lamp" data-on={!!busy || undefined} aria-hidden />
+          <Roll mood={mood} size={34} />
           <span className="wordmark">Darkroom</span>
         </div>
         <button type="button" className="tb-btn" onClick={() => setPhotosOpen((o) => !o)} aria-expanded={photosOpen}>
@@ -998,8 +1008,14 @@ export default function Studio() {
           {program !== null && tab === "program" ? <ProgramView program={program} store={stateStore} /> : null}
           {program === null && (
             <div className="rack-empty">
-              <h2>Recorded looks</h2>
-              <p>Real model replies, replayed at the speed they arrived. Or describe your own look under the photo.</p>
+              <div className="hello">
+                <Roll mood={mood} size={84} />
+                <p className="bubble">
+                  Hi, I&apos;m Roll. Tell me how this photo should feel, and I&apos;ll develop it and hand you the controls.
+                </p>
+              </div>
+              <h2>Looks I developed earlier</h2>
+              <p>Real model replies, replayed at the speed they arrived.</p>
               <ul className="try" aria-label="Recorded looks">
                 {replays.map((r) => (
                   <li key={r.id}>

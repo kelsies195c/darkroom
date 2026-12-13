@@ -35,8 +35,10 @@ A harsh read of Darkroom as a judge would meet it, written after the end-to-end 
     produced, sections are flat panels divided by rules instead of a stack of cards, Controls / Program are plain
     tabs, and the privacy line moved to an edge print under the photo (frame number, step, size, "stays on this
     device"). The My looks rail only takes room once a look is saved; until then it is a drawer.
-
-## Still true
+12. **It still looked like every dark editor.** The studio moved to warm photo-paper surfaces with the photo as a
+    print on the table (white border, soft shadow), dark film for the history strip and the model-call counter, dark
+    instruments (knobs, curve, histogram, program) on paper, and a mascot: Roll, a film canister who greets you in
+    the empty rack, wobbles while a look develops, cheers when it lands and looks crossed when something fails.
 
 - **The model still chooses.** Two asks for the same look give two different racks; sometimes a defining ingredient
   is a fader where a knob would read better, and once the 90s film rack came back without a grain control. The guard
@@ -47,6 +49,7 @@ A harsh read of Darkroom as a judge would meet it, written after the end-to-end 
   Chromium on SwiftShader, and on the integrated and discrete GPUs of the build machine. No phone was measured.
 - **A follow-up costs a model call even for "a bit more grain".** That one could be a local nudge; it isn't.
 - **HEIC is refused** with a message (no small, permissively licensed decoder exists); iPhone users must share as JPEG.
-- **The safelight red on the darkest raised surface is 4.2:1.** It is used for accents, rings and the live lamp, not
-  for body text; all text colours pass WCAG AA (4.6:1 and up).
+- **The light theme was checked by numbers, not by eye only.** Body and secondary text pass WCAG AA on every surface
+  (4.5:1 and up, the red label on the control surface 5.0:1, white on the red button 4.9:1); the green lock icon is
+  3.5:1, which is enough for a non-text mark.
 - **The program view is read-only.** You can read the OpenUI Lang the model wrote, with live values, but not edit it.

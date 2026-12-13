@@ -78,6 +78,10 @@ Decisions made while building, and why. Things that could not be done are at the
   privacy line. It replaces a tagline in the top bar.
 - The demo film and its stills were recorded before this pass and show the earlier layout (pill prompt, card
   sections). They need a re-record; it was left for later on purpose.
+- Light, warm theme with a mascot (the user's call after seeing the competition): the darkroom is the place, not the
+  palette. Paper for surfaces; things that are dark in a real darkroom (film, knobs, scopes) stay dark. Roll is a
+  film canister because the brand is film; its moods are tied to real state (busy = a request or stream is running,
+  oops = an error is on screen, happy = for 2.6 s after a look lands).
 
 ## Demo film
 - The 90s film beat uses the recorded look (labelled as a replay at its real timing). A live ask for the same look

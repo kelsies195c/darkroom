@@ -22,7 +22,8 @@ bronze statue, and people in the street and night shots are small or seen from b
 
 - OpenUI (`@openuidev/react-lang`, `@openuidev/lang-core`), MIT.
 - Next.js and React, MIT.
-- Fonts: Saira Condensed, IBM Plex Sans, IBM Plex Mono (SIL Open Font License), served by `next/font`.
+- Fonts: Bricolage Grotesque, IBM Plex Sans, IBM Plex Mono (SIL Open Font License), served by `next/font`.
+- Roll, the mascot, is drawn for this project in SVG (`src/app/studio/Roll.tsx`).
 
 ## Demo film
 
