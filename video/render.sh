@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Darkroom film: prep (per-beat clips from the takes), render (Remotion, silent), mix (voice + CC0 music), review frames.
+#   ./render.sh                 # prep render mix frames
+#   STEPS="mix frames" ./render.sh
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+cd "$here"
+STEPS="${STEPS:-prep render mix frames}"
+LOCK="${RENDER_LOCK:?set RENDER_LOCK to the shared render lock file}"
+LIMIT=(flock "$LOCK" systemd-run --user --scope -q -p CPUQuota=200% -p MemoryMax=3G nice -n 19)
+SILENT=work/story-silent.mp4
+OUT=out/darkroom-demo.mp4
+step() { [[ " $STEPS " == *" $1 "* ]]; }
+mkdir -p out work
+if step prep; then
+  flock "$LOCK" python3 -I prep.py
+fi
+if step render; then
+  # in parts of PART frames (one Remotion process each keeps memory under the cap), then joined without re-encoding
+  total=$(node -e "const t=require('./film/src/timeline.json');console.log(Math.round(t.duration*t.fps))")
+  PART=${PART:-450}
+  rm -f work/part-*.mp4 work/parts.txt
+  for ((s = 0; s < total; s += PART)); do
+    e=$((s + PART - 1 < total - 1 ? s + PART - 1 : total - 1))
+    part=$(printf "work/part-%04d.mp4" "$s")
+    (cd film && "${LIMIT[@]}" node_modules/.bin/remotion render src/index.ts story "../$part" \
+      --codec h264 --crf 17 --x264-preset medium --pixel-format yuv420p --muted \
+      --concurrency "${CONCURRENCY:-1}" --offthreadvideo-cache-size-in-bytes 200000000 \
+      --offthreadvideo-video-threads 1 --timeout 120000 --frames "$s-$e" --log error)
+    echo "file '$(basename "$part")'" >> work/parts.txt
+  done
+  "${LIMIT[@]}" ffmpeg -nostdin -v error -y -f concat -safe 0 -i work/parts.txt -c copy "$SILENT"
+fi
+if step mix; then
+  "${LIMIT[@]}" python3 -I mix.py "$SILENT" work/ChillLofiR_0.mp3 "$OUT" work/mix
+fi
+if step frames; then
+  rm -rf work/frames && mkdir -p work/frames
+  "${LIMIT[@]}" ffmpeg -nostdin -v error -i "$OUT" -vf "fps=1/2,scale=960:-2" -q:v 3 -start_number 0 work/frames/t%02d.jpg
+  ls work/frames | wc -l | xargs echo "review frames:"
+fi
+ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT" 2>/dev/null | xargs echo "$OUT"

@@ -1,6 +1,6 @@
 node_modules
 .next
-out
+/out
 *.tsbuildinfo
 next-env.d.ts
 .env*
@@ -9,3 +9,9 @@ test-results/
 video/out/*.mp4
 video/takes/
 video/clips/
+video/film/node_modules
+video/film/public/clips/
+video/film/public/fonts/
+video/work/
+video/vo/*.wav
+video/out/stills/*.png

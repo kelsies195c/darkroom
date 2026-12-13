@@ -60,3 +60,23 @@ Decisions made while building, and why. Things that could not be done are at the
 - Frame time while dragging a knob (e2e, headless Chromium on SwiftShader, 1440x900): requestAnimationFrame interval
   median 16.7 ms, p95 16.8 ms, so the preview holds 60 fps even on the CPU rasteriser. The CPU side of one preview
   draw is ~0.6 ms median (WebGL work itself is asynchronous; it shows up only in the frame interval).
+- The same drag measured at 2x density on the build machine's GPUs (ANGLE GL on the integrated AMD, ANGLE Vulkan on
+  the NVIDIA): 16.7 ms median, 16.8 ms p95. The film was recorded with ANGLE GL so the recorder left the CPU alone.
+
+## UI decisions from the polish passes
+- Below 1180 px the My looks rail becomes a drawer behind a Looks button (phones included), instead of disappearing.
+- Comparing (the before/after drag) is not an edit and adds no history entry.
+- Sections flow like rows: knobs, wheels and toggles share lines; faders and curves take a full line. The model
+  decides grouping, the CSS decides packing.
+- The lift wheel's colour scale was raised from 0.25 to 0.4 of the wheel's saturation: at 0.25 a fully saturated
+  teal lift added only ~0.07 to the shadows, and live teal grades looked untouched.
+
+## Demo film
+- The 90s film beat uses the recorded look (labelled as a replay at its real timing). A live ask for the same look
+  once came back without a grain control, and the beat is about turning the grain knob. The follow-up on it is typed
+  and goes to the live model, so the counter ticks for real.
+- Takes are recorded with the real GPU (ANGLE GL) in headless Chromium at 2x; the rest follows the shared film kit.
+  Remotion renders in parts of 450 frames (one process each) and the parts are joined without re-encoding: a single
+  61 s render hit the memory cap and its ffmpeg pipe closed.
+- The film's model-call counter steps are copied from the recorder's ledger of POSTs to /api/look by `timeline.py`.
+- The live URL on the end card is a placeholder until the deployment exists.
