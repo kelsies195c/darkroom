@@ -97,6 +97,18 @@ This is a first-time judge opening the hosted demo with no GPU, then a local run
     - The sample fills now replay real recorded results, labelled "Recorded on a local GPU with FLUX.2 klein".
     - A typed fill on a photo without a recording says how to run it locally, on the layer itself.
     - Nothing is faked; the e2e run checks that no fill shows as done.
+12. **Before/after showed the removal on both sides.** The wipe compared against the edited source. The pipeline now
+    keeps the photo as opened for the "before" side.
+13. **The drying line kept the last photo's prints** after opening another photo. A new photo now starts its own
+    line.
+14. **A street with its tourists removed was titled "Quiet Landscape".**
+    - The context called the frame "landscape" (orientation); it now says "horizontal frame".
+    - The follow-up "a little warmer" had added a whole-frame fill after the removal; a rule now keeps gen ops as they
+      are in look follow-ups.
+    - The reply was re-recorded.
+15. **A cached removal lost its area chips on a fresh page.** The areas are now found again after the cached result
+    shows.
+16. **"On your device. 0 uploads." was said twice** in a removal rack. It is now said once, on the layer.
 
 **What stays (said in docs/GENERATIVE.md).**
 
