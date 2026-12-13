@@ -12,7 +12,7 @@ Darkroom, Burn The Chat buildathon (OpenUI), Application track. Everything below
 | 3. Rack, prompt, model, replays | done | 16-component control library in react-lang, generated system prompt (committed, test-checked), streaming route with per-IP and global rate limits, guard + deterministic self-heal + one repair round + safe fallback rack, 8 recorded looks with follow-ups replayed at real timing. |
 | 4. Binding, follow-ups, history, looks | done | Every control bound to the recipe through $state; follow-ups merge only changed statements (spotlight + needle glide); undo/redo with a film-strip history; save look, apply, batch (zip), export/import looks. |
 | 5. Design, motion, mobile, a11y | done | Darkroom identity (graphite, safelight red, Saira Condensed + IBM Plex), machined knobs, staggered entrance, knob sweeps, before/after wipe, developing reveal, reduced motion respected; bottom sheet at 390 px, looks drawer below 1180 px; keyboard (`\`, Z, Shift+Z, E, /, knob keys), ARIA on every control; text contrast AA. |
-| 6. End to end, polish | done | `scripts/e2e.cjs`: 16 checks pass, three polish passes (see `docs/REVIEW.md`). |
+| 6. End to end, polish | done | `scripts/e2e.cjs`: 16 checks pass, four polish passes (see `docs/REVIEW.md`). |
 | 7. Demo film | done | `video/out/darkroom-demo.mp4`, 61.9 s, two review passes plus a fix render. |
 | 8. Docs | done | `README.md`, this file, `NOTES.md` (decisions), `docs/REVIEW.md`, `CREDITS.md`. |
 
@@ -54,6 +54,8 @@ CPU side of one preview draw: 0.6 ms median.
 ("Turning a knob: 0 model calls"), the OpenUI Lang program, live follow-up "less grain, warmer" (two values
 change), two racks side by side (film vs live teal), before/after drag, save look + batch of 4 (0 calls), 390 px
 phone, export with the privacy line, end card. Beat list: `video/FILM.md`; stills: `video/out/stills/`.
+
+The film and stills show the layout before the last UI pass (see `docs/REVIEW.md`, item 11); they need a re-record.
 
 ## Commands
 

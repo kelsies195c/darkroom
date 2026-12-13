@@ -29,6 +29,12 @@ A harsh read of Darkroom as a judge would meet it, written after the end-to-end 
    looks the demo never asks for.
 10. **The follow-up placeholder always said "less grain, warmer"**, even under a teal grade. It now suggests the
     recorded follow-up of the current look, or "a little warmer".
+11. **The studio read like a chat app.** A centred pill prompt with a round send button, suggestion pills above it,
+    a marketing headline in the empty rack and a tagline in the top bar. Now: the prompt is a square command line
+    (Look / Adjust, then Develop), the recorded looks are a list in the empty rack with the rack name each one
+    produced, sections are flat panels divided by rules instead of a stack of cards, Controls / Program are plain
+    tabs, and the privacy line moved to an edge print under the photo (frame number, step, size, "stays on this
+    device"). The My looks rail only takes room once a look is saved; until then it is a drawer.
 
 ## Still true
 

@@ -70,6 +70,14 @@ Decisions made while building, and why. Things that could not be done are at the
   decides grouping, the CSS decides packing.
 - The lift wheel's colour scale was raised from 0.25 to 0.4 of the wheel's saturation: at 0.25 a fully saturated
   teal lift added only ~0.07 to the shadows, and live teal grades looked untouched.
+- The prompt verb is "Develop" (what the button does, in the room's own words); the mode tag says Look before the
+  first look and Adjust after it, so it is clear a typed line edits the current rack.
+- The recorded looks live in the empty rack, not as pills over the prompt: the rack column is empty until the first
+  look anyway, and a list can show what each request produced.
+- The frame under the photo carries a film edge print: frame number (history position), the step, the size and the
+  privacy line. It replaces a tagline in the top bar.
+- The demo film and its stills were recorded before this pass and show the earlier layout (pill prompt, card
+  sections). They need a re-record; it was left for later on purpose.
 
 ## Demo film
 - The 90s film beat uses the recorded look (labelled as a replay at its real timing). A live ask for the same look

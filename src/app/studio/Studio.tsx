@@ -21,7 +21,10 @@ import { ProgramView } from "./ProgramView";
 import { Icon } from "./Icon";
 
 type Replay = { id: string; sample: string; prompt: string; chunks: [number, string][]; follow?: Recording[] };
-const replays = REPLAYS as unknown as Replay[];
+const replays = (REPLAYS as unknown as Replay[]).map((r) => ({
+  ...r,
+  title: /Rack\("([^"]+)"/.exec(r.chunks.map((c) => c[1]).join(""))?.[1] ?? "",
+}));
 
 type Photo = { id: string; name: string; full: ImageBitmap; preview: ImageBitmap; sample?: string };
 type Source = "live" | "replay" | "preset" | "fallback";
@@ -705,11 +708,10 @@ export default function Studio() {
           : look.source === "preset"
             ? "Saved look · no model call"
             : "Basic rack · model unavailable";
-  const chips = replays.slice(0, 6);
   const followChips = hint.length ? hint : [];
 
   return (
-    <div className="studio" data-sheet={sheet} data-drop={drop || undefined}>
+    <div className="studio" data-sheet={sheet} data-drop={drop || undefined} data-rail={presets.length ? "on" : undefined}>
       <header className="topbar">
         <div className="brand">
           <span className="lamp" data-on={!!busy || undefined} aria-hidden />
@@ -721,9 +723,6 @@ export default function Studio() {
         <button type="button" className="tb-btn looks-btn" onClick={() => setLooksOpen((o) => !o)} aria-expanded={looksOpen} aria-label="My looks">
           <Icon name="bookmark" /> <span className="hide-sm">Looks{presets.length ? ` ${presets.length}` : ""}</span>
         </button>
-        <p className="privacy" title="Only a short text summary of the photo (brightness, colour cast, dominant colours) is sent to the model. Pixels never leave your browser.">
-          <Icon name="lock" /> <span>Your photo never leaves the browser</span>
-        </p>
         <div className="tb-right">
           <span className="calls" aria-live="polite" title="Requests sent to the language model. Knobs, undo, saved looks and batch runs make none.">
             <span className="calls-n">{calls}</span>
@@ -850,7 +849,7 @@ export default function Studio() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {p.thumb ? <img src={p.thumb} alt="" /> : <span className="look-ph" />}
                   <span className="look-name">{p.name}</span>
-                  <span className="look-ops">{p.recipe.map((r) => String(r.op)).join(" · ")}</span>
+                  <span className="look-ops">{p.recipe.map((r) => String(r.op)).join(" › ")}</span>
                 </button>
                 <div className="look-actions">
                   <button type="button" className="link" onClick={() => setBatchFor(p)}>
@@ -887,6 +886,15 @@ export default function Studio() {
               </div>
             )}
             {developing && <div className="develop" aria-hidden />}
+            {photo && (
+              <p className="edge" aria-hidden>
+                <span className="edge-n">{cursor + 1}A</span>
+                <span className="edge-t">{history[cursor]?.label ?? "Original"}</span>
+                <span className="edge-r">
+                  {photo.full.width}×{photo.full.height} <Icon name="lock" /> stays on this device
+                </span>
+              </p>
+            )}
           </div>
           {error && (
             <p className="stage-error" role="alert">
@@ -897,22 +905,9 @@ export default function Studio() {
         </div>
 
         <div className="dock">
-          {!look?.program && !streaming && (
-            <div className="try" aria-label="Recorded looks">
-              <span className="try-l">Try a recorded look</span>
-              <div className="try-chips">
-                {chips.map((r) => (
-                  <button key={r.id} type="button" className="try-chip" onClick={() => void playReplay(r)}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={sampleById(r.sample).thumb} alt="" />
-                    <span>{r.prompt}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
           {followChips.length > 0 && look?.program && !streaming && !busy && (
             <div className="follow-chips">
+              <span className="follow-l">Recorded follow-ups</span>
               {followChips.map((f) => (
                 <button key={f} type="button" className="follow-chip" onClick={() => followChip(f)}>
                   {f}
@@ -927,22 +922,25 @@ export default function Studio() {
               submit(prompt);
             }}
           >
+            <span className="ask-mode" aria-hidden>
+              {look?.program ? "Adjust" : "Look"}
+            </span>
             <input
               ref={promptRef}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder={look?.program ? `Adjust it: “${followChips[0] ?? "a little warmer"}”` : "Ask for a look: “cinematic and moody, teal shadows”"}
+              placeholder={look?.program ? `${followChips[0] ?? "a little warmer"}` : "cinematic and moody, teal shadows"}
               aria-label={look?.program ? "Adjust the look" : "Ask for a look"}
               maxLength={300}
               disabled={!photo}
             />
             {busy ? (
               <button type="button" className="ask-go" onClick={() => abortRef.current?.abort()} aria-label="Stop">
-                <Icon name="stop" />
+                <Icon name="stop" /> <span className="hide-sm">Stop</span>
               </button>
             ) : (
-              <button type="submit" className="ask-go" disabled={!prompt.trim()} aria-label="Ask">
-                <Icon name="enter" />
+              <button type="submit" className="ask-go" disabled={!prompt.trim()} aria-label="Develop">
+                <span className="hide-sm">Develop</span> <Icon name="enter" />
               </button>
             )}
           </form>
@@ -1000,15 +998,23 @@ export default function Studio() {
           {program !== null && tab === "program" ? <ProgramView program={program} store={stateStore} /> : null}
           {program === null && (
             <div className="rack-empty">
-              <h2>Ask for a look. Get the controls for it.</h2>
-              <p>Describe a look in plain words. The photo changes first, then a rack of controls built for that look slides in. Every knob is live: turning it re-renders the photo without asking the model again.</p>
-              <p className="muted">Only a text summary of the photo goes to the model: brightness, contrast, colour cast and dominant colours. The pixels stay here.</p>
-              <p className="parts-l">Every rack is composed from the same small parts:</p>
-              <ul className="parts">
-                {["Knob", "Fader", "Tone curve", "Colour wheel", "Swatches", "Toggle", "Segmented", "Before / after", "Histogram"].map((x) => (
-                  <li key={x}>{x}</li>
+              <h2>Recorded looks</h2>
+              <p>Real model replies, replayed at the speed they arrived. Or describe your own look under the photo.</p>
+              <ul className="try" aria-label="Recorded looks">
+                {replays.map((r) => (
+                  <li key={r.id}>
+                    <button type="button" className="try-chip" onClick={() => void playReplay(r)} disabled={!!busy}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={sampleById(r.sample).thumb} alt="" />
+                      <span className="try-p">“{r.prompt}”</span>
+                      <span className="try-t">{r.title}</span>
+                    </button>
+                  </li>
                 ))}
               </ul>
+              <p className="rack-privacy">
+                <Icon name="lock" /> The model gets a five-line text summary of the photo. The pixels stay in this browser.
+              </p>
             </div>
           )}
         </div>
@@ -1017,7 +1023,7 @@ export default function Studio() {
             <button type="button" className="btn" data-variant="secondary" onClick={() => saveLook()}>
               <Icon name="bookmark" /> Save look
             </button>
-            <span className="rack-foot-note">Turning a knob: 0 model calls</span>
+            <span className="rack-foot-note">Turning knobs makes no model calls</span>
           </div>
         )}
       </aside>
