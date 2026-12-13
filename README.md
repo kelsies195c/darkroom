@@ -12,6 +12,20 @@ photos, or to a batch, without asking the model again.
 The model writes the rack as an [OpenUI](https://openui.com) Lang program. It never sees the photo, only a short
 text summary of it.
 
+More than knobs:
+
+- **Problem pins.** Darkroom reads the photo and pins what is wrong where it is: blown highlights, crushed shadows,
+  a tungsten cast, too dark, flat. Click a pin and only that fix is asked for. Every edited frame re-checks the pins,
+  so one turns green the moment the knob you are turning fixes it.
+- **Scopes that are controls.** A section gets a live screen for what it moves: a 100% loupe for grain and
+  sharpness, a vectorscope (before in grey, now in colour) for colour, a histogram for light. Drag the histogram's
+  shadows, exposure or highlights zone and the knob bound to it turns with you.
+- **The focus point on the photo.** When a look blurs the background, its sharp centre is a puck on the photo. Drag
+  it onto the face; the blur follows, no model call.
+- **Share links.** Copy link puts the look (program and knob positions, compressed) in the URL fragment. Whoever
+  opens it gets the same rack on their own photo. A link never carries a photo.
+- **Roll**, a film canister, says hello in the empty rack, wobbles while a look develops, cheers when it lands.
+
 ![Darkroom, a 90s film look on a street photo](docs/shots/street-90s-1440-done.jpg)
 
 ## Try it
@@ -30,7 +44,7 @@ text summary of it.
   `scripts/dev.sh` does the same and loads the three variables from a file named by `DARKROOM_ENV` without printing
   them.
 
-Keys: hold `\` for the original, `Z` / `Shift+Z` undo and redo, `E` export, `/` the prompt. Knobs take arrow keys,
+Keys: hold `\` for the original, `Z` / `Shift+Z` undo and redo, `E` export, `/` the prompt, `P` the problem pins. Knobs take arrow keys,
 Page Up/Down, Home/End; double-click resets one to the look's starting value.
 
 ## How a rack is composed
@@ -104,6 +118,12 @@ photo ─▶ decode (EXIF orientation) ─▶ WebGL2 pipeline ◀── recipe  
   common binding slips, follow-up merging, replays.
 - **Looks** (`src/lib/presets.ts`): a saved look is the program with the user's values baked in, plus a thumbnail, in
   localStorage; export/import as a JSON file; batch output as a zip.
+- **Pins and scopes** (`src/engine/faults.ts`, `src/rack/scopes.tsx`): faults are measured on an 8×6 grid of the
+  untouched photo and re-measured on each edited frame. Which section shows which scope, and which knob a drag
+  moves, comes from `stateTargets`: each $state is nudged once and the recipe parameters that change are recorded.
+  A small bridge in the rack can set any $state from outside its control, so the knob turns with the drag.
+- **Share links** (`src/lib/share.ts`): `#look=` + deflate-raw + base64url of the baked program (about 800
+  characters); opened links go through the same guard as imported files.
 - **Replays**: 8 looks (each with a follow-up) recorded from the live model with their chunk timings, streamed back
   through the same guard and renderer. The app works without a model; replays count 0 model calls.
 
@@ -115,9 +135,10 @@ EXIF, so no location data goes out with them.
 
 ## Tests
 
-`npm test`: 54 vitest tests. Every op's shader is compared with its CPU reference on small images in headless Chromium
+`npm test`: 62 vitest tests. Every op's shader is compared with its CPU reference on small images in headless Chromium
 (set `DARKROOM_PLAYWRIGHT` to a Playwright module path; skipped otherwise), plus the guard, the self-heal, the
-prompt being up to date, a preset round trip with 0 model calls, a follow-up edit, and the rate limiter.
+prompt being up to date, a preset round trip with 0 model calls, a follow-up edit, the rate limiter, the problem
+pins (found where they are, cleared when fixed, no false cast on a blue sky), share links, and the $state map.
 `node scripts/e2e.cjs [--live]` drives the built app end to end and writes the screenshots in `docs/shots/`.
 
 ## Limits

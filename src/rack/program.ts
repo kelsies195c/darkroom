@@ -282,3 +282,62 @@ export function healLiteralControls(program: string): { program: string; healed:
   lines.splice(ri, 0, ...decls); // new $states go right before the recipe
   return { program: lines.join("\n"), healed };
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// What each $state moves, and making the blur's focus draggable on the photo.
+
+export type Target = { op: string; key: string };
+
+/** Which recipe parameters each $state moves, found by nudging it. Drives the section scopes and on-photo drags. */
+export function stateTargets(program: string): Record<string, Target[]> {
+  const e = evaluateProgram(program);
+  const base = Array.isArray(e.raw) ? (e.raw as Record<string, unknown>[]) : [];
+  const out: Record<string, Target[]> = {};
+  for (const name of Object.keys(e.defaults)) {
+    const moved = evaluateProgram(program, { [name]: nudge(e.state[name]) }).raw;
+    if (!Array.isArray(moved)) continue;
+    const found: Target[] = [];
+    moved.forEach((m, i) => {
+      const b = base[i];
+      if (!m || !b || typeof m !== "object") return;
+      for (const k of Object.keys(m as object))
+        if (JSON.stringify((m as Record<string, unknown>)[k]) !== JSON.stringify(b[k])) found.push({ op: String(b.op), key: k });
+    });
+    if (found.length) out[name] = found;
+  }
+  return out;
+}
+
+/** The blur's sharp centre as $focusX / $focusY, so it can be dragged on the photo. A literal (or a missing x, y)
+ *  becomes a $state; a centre the model already bound is left alone. */
+export function bindFocus(program: string): string {
+  const lines = program.split("\n");
+  const ri = lines.findIndex((l) => /^recipe\s*=/.test(l));
+  if (ri < 0) return program;
+  const m = /\{\s*op:\s*"blur"[^{}]*\}/.exec(lines[ri]);
+  if (!m) return program;
+  let op = m[0];
+  const declared = new Set(statementNames(program));
+  const decls: string[] = [];
+  const setDecl = (name: string, value: string) => {
+    if (!declared.has(name)) return void decls.push(`${name} = ${value}`);
+    const at = lines.findIndex((l) => new RegExp(`^\\${name}\\s*=`).test(l));
+    if (at >= 0) lines[at] = `${name} = ${value}`;
+  };
+  for (const [key, name, def] of [
+    ["x", "$focusX", "0.5"],
+    ["y", "$focusY", "0.45"],
+  ] as const) {
+    const lit = new RegExp(`\\b${key}:\\s*(-?\\d+(?:\\.\\d+)?)`).exec(op);
+    if (lit) {
+      op = op.replace(lit[0], `${key}: ${name}`);
+      setDecl(name, lit[1]);
+    } else if (!new RegExp(`\\b${key}:`).test(op)) {
+      op = op.replace(/\s*\}$/, `, ${key}: ${name}}`);
+      setDecl(name, def);
+    }
+  }
+  lines[ri] = lines[ri].slice(0, m.index) + op + lines[ri].slice(m.index + m[0].length);
+  lines.splice(ri, 0, ...decls);
+  return lines.join("\n");
+}

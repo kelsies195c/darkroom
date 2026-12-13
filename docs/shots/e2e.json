@@ -5,7 +5,7 @@
       "id": "indoor-fix",
       "width": 1440,
       "title": "Indoor Fix",
-      "ms": 3266,
+      "ms": 3263,
       "parts": [
         "ba",
         "fader",
@@ -18,7 +18,7 @@
       "id": "street-90s",
       "width": 1440,
       "title": "90s Film",
-      "ms": 3443,
+      "ms": 3547,
       "parts": [
         "curve",
         "fader",
@@ -32,7 +32,7 @@
       "id": "lake-teal",
       "width": 1440,
       "title": "Teal Mood",
-      "ms": 3902,
+      "ms": 3946,
       "parts": [
         "ba",
         "fader",
@@ -47,7 +47,7 @@
       "id": "statue-face",
       "width": 1440,
       "title": "Face Isolate",
-      "ms": 3430,
+      "ms": 3498,
       "parts": [
         "ba",
         "fader",
@@ -60,7 +60,7 @@
       "id": "night-bw",
       "width": 1440,
       "title": "Gritty B&W",
-      "ms": 3150,
+      "ms": 3117,
       "parts": [
         "ba",
         "fader",
@@ -73,7 +73,7 @@
       "id": "udon-bright",
       "width": 1440,
       "title": "Appetising",
-      "ms": 3613,
+      "ms": 4162,
       "parts": [
         "curve",
         "fader",
@@ -87,7 +87,7 @@
       "id": "harbour-polaroid",
       "width": 1440,
       "title": "Polaroid Fade",
-      "ms": 3477,
+      "ms": 3642,
       "parts": [
         "ba",
         "curve",
@@ -102,7 +102,7 @@
       "id": "dog-dreamy",
       "width": 1440,
       "title": "Dreamy Pastel",
-      "ms": 4085,
+      "ms": 4167,
       "parts": [
         "ba",
         "curve",
@@ -117,7 +117,7 @@
       "id": "indoor-fix",
       "width": 390,
       "title": "Indoor Fix",
-      "ms": 2875,
+      "ms": 3260,
       "parts": [
         "sec",
         "fader",
@@ -130,7 +130,7 @@
       "id": "street-90s",
       "width": 390,
       "title": "90s Film",
-      "ms": 3449,
+      "ms": 3518,
       "parts": [
         "sec",
         "curve",
@@ -144,7 +144,7 @@
       "id": "lake-teal",
       "width": 390,
       "title": "Teal Mood",
-      "ms": 3553,
+      "ms": 3646,
       "parts": [
         "sec",
         "wheel",
@@ -159,7 +159,7 @@
       "id": "statue-face",
       "width": 390,
       "title": "Face Isolate",
-      "ms": 4010,
+      "ms": 3697,
       "parts": [
         "sec",
         "fader",
@@ -172,7 +172,7 @@
       "id": "night-bw",
       "width": 390,
       "title": "Gritty B&W",
-      "ms": 3075,
+      "ms": 3058,
       "parts": [
         "sec",
         "fader",
@@ -185,7 +185,7 @@
       "id": "udon-bright",
       "width": 390,
       "title": "Appetising",
-      "ms": 3722,
+      "ms": 3902,
       "parts": [
         "sec",
         "fader",
@@ -199,7 +199,7 @@
       "id": "harbour-polaroid",
       "width": 390,
       "title": "Polaroid Fade",
-      "ms": 3472,
+      "ms": 3648,
       "parts": [
         "sec",
         "curve",
@@ -214,7 +214,7 @@
       "id": "dog-dreamy",
       "width": 390,
       "title": "Dreamy Pastel",
-      "ms": 4223,
+      "ms": 4437,
       "parts": [
         "sec",
         "fader",
@@ -400,18 +400,41 @@
     "the share link carries no photo": {
       "pass": true
     },
+    "dragging the histogram's shadows zone turns the Shadows knob": {
+      "pass": true,
+      "detail": {
+        "sBefore": 0.4,
+        "sAfter": 0.64
+      }
+    },
+    "the scopes are there: histogram and vectorscope": {
+      "pass": true
+    },
+    "dragging the focus point on the photo moves the blur centre": {
+      "pass": true,
+      "detail": {
+        "fx0": 0.5,
+        "fx1": 0.3
+      }
+    },
+    "a detail section shows a 100% loupe": {
+      "pass": true
+    },
+    "on-photo and scope drags make 0 model calls": {
+      "pass": true
+    },
     "no page errors": {
       "pass": true,
       "detail": []
     }
   },
   "frame": {
-    "frames": 125,
+    "frames": 124,
     "rafMedian": 16.699999999999818,
     "rafP95": 16.800000000000182,
     "renders": 40,
-    "renderMedian": 0.800000011920929,
-    "renderP95": 1.100000023841858,
+    "renderMedian": 0.6000000238418579,
+    "renderP95": 0.800000011920929,
     "note": "headless Chromium with SwiftShader (CPU WebGL); a real GPU is much faster"
   }
 }

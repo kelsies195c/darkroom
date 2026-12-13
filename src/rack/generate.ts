@@ -1,7 +1,7 @@
 // One look request from the browser: stream the rack, guard it, repair once, fall back to a safe rack.
 // The same path plays recorded replays (a fake fetch that streams the recorded chunks with their real timing).
 
-import { completeStatements, extractProgram, fallbackRack, guardProgram, healLiteralControls, safeMerge, STREAM_ERROR } from "./program";
+import { bindFocus, completeStatements, extractProgram, fallbackRack, guardProgram, healLiteralControls, safeMerge, STREAM_ERROR } from "./program";
 
 export class RetryableError extends Error {}
 export class OfflineError extends Error {}
@@ -75,7 +75,7 @@ export async function generate(o: GenerateOptions): Promise<GenerateResult> {
       if (raw.includes(STREAM_ERROR)) throw new RetryableError(raw.includes(`${STREAM_ERROR}timeout`) ? "The model took too long to answer." : "The model stopped in the middle of its reply.");
       const patch = extractProgram(raw);
       // the commonest slip (a control bound to a literal) is fixed here, without another model call
-      const program = healLiteralControls(base ? safeMerge(base, patch) : patch).program;
+      const program = bindFocus(healLiteralControls(base ? safeMerge(base, patch) : patch).program);
       const g = guardProgram(program);
       if (g.fatal) throw new RetryableError(g.problems.join("\n") || g.fatal);
       o.onPartial?.(program, patch);

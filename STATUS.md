@@ -12,20 +12,23 @@ Darkroom, Burn The Chat buildathon (OpenUI), Application track. Everything below
 | 3. Rack, prompt, model, replays | done | 16-component control library in react-lang, generated system prompt (committed, test-checked), streaming route with per-IP and global rate limits, guard + deterministic self-heal + one repair round + safe fallback rack, 8 recorded looks with follow-ups replayed at real timing. |
 | 4. Binding, follow-ups, history, looks | done | Every control bound to the recipe through $state; follow-ups merge only changed statements (spotlight + needle glide); undo/redo with a film-strip history; save look, apply, batch (zip), export/import looks. |
 | 5. Design, motion, mobile, a11y | done | Darkroom identity (warm photo-paper surfaces, safelight red, Bricolage Grotesque + IBM Plex, Roll the film-canister mascot reacting to the studio's state), dark machined knobs and scopes, staggered entrance, knob sweeps, before/after wipe, developing reveal, reduced motion respected; bottom sheet at 390 px, looks drawer below 1180 px; keyboard (`\`, Z, Shift+Z, E, /, knob keys), ARIA on every control; text contrast AA. |
-| 6. End to end, polish | done | `scripts/e2e.cjs`: 16 checks pass, four polish passes (see `docs/REVIEW.md`). |
+| 6. End to end, polish | done | `scripts/e2e.cjs`: 22 checks pass, four polish passes (see `docs/REVIEW.md`). |
 | 7. Demo film | done | `video/out/darkroom-demo.mp4`, 61.9 s, two review passes plus a fix render. |
+| 7b. Pins, scopes, drags, links | done | Problem pins on the photo (re-checked per frame), section scopes (loupe, vectorscope, draggable histogram), the blur focus as a puck on the photo, share links. |
 | 8. Docs | done | `README.md`, this file, `NOTES.md` (decisions), `docs/REVIEW.md`, `CREDITS.md`. |
 
 ## Tests
 
-- `npm test`: **54 passed** (vitest): 30 shader-vs-CPU cases in headless Chromium (every op, two seeds, the
+- `npm test`: **62 passed** (vitest): 30 shader-vs-CPU cases in headless Chromium (every op, two seeds, the
   before/after split, the GPU blur levels), 7 guard, 4 self-heal, 4 prompt, 3 presets (round trip with 0 model
   calls, rejection, zip), 3 rate limiter, 2 image stats, 1 follow-up edit. No network in tests.
-- `node scripts/e2e.cjs --live` against the production build: **16/16 checks pass**: replays count 0 model calls; 8
+- `node scripts/e2e.cjs --live` against the production build: **22/22 checks pass**: replays count 0 model calls; 8
   looks give 4+ distinct sets of parts; knob drag changes the value with 0 model calls; knobs work from the keyboard;
   a recorded follow-up changes 2 of 6 controls with 0 calls; undo and redo of the follow-up; program view shows the
   $state bindings; save look and apply to another photo with 0 calls; batch zip (4 full-size photos) with 0 calls;
-  export is full resolution (2000 px); no page errors; 4 live looks made 1 model call each (no repair needed).
+  export is full resolution (2000 px); a share link opens the same look in a fresh tab with 0 calls and carries no
+  photo; dragging the histogram's shadows zone turns the Shadows knob; dragging the focus point moves the blur
+  centre; the loupe, histogram and vectorscope appear; those drags make 0 calls; no page errors; 4 live looks made 1 model call each (no repair needed).
 
 ## Frame times (knob drag, 1440×900)
 

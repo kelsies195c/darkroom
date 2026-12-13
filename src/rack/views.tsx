@@ -5,7 +5,9 @@
 import { type ComponentRenderProps, useIsStreaming, useStateField, useTriggerAction } from "@openuidev/react-lang";
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { evalCurve, type CurvePoint } from "@/engine/luts";
+import { parseExpression, tokenize } from "@openuidev/lang-core";
 import { useHost, useStats } from "./host";
+import { Scope, scopeKind } from "./scopes";
 
 type R = ComponentRenderProps<Record<string, any>>;
 type Binding = { __reactive?: string; target?: string } | undefined;
@@ -90,18 +92,57 @@ export function RackView({ props, renderNode }: R) {
         )}
       </header>
       <div className="rack-body">{renderNode(props.children)}</div>
+      {Object.keys(host.defaults).map((n) => (
+        <Bridge key={n} name={n} />
+      ))}
     </div>
   );
 }
 
+// A setter for one $state, controls or not: lets drags outside the rack (the histogram, the photo) move a value, and
+// the knob bound to it turns with it.
+const VALUE_EXPR = parseExpression(tokenize("$value"));
+function Bridge({ name }: { name: string }) {
+  const host = useHost();
+  const field = useStateField(name, { __reactive: "assign", target: name, expr: VALUE_EXPR } as never);
+  const latest = useRef(field);
+  latest.current = field;
+  useEffect(() => {
+    host.fields.set(name, { get: () => latest.current.value, set: (v) => latest.current.setValue(v as never) });
+    return () => {
+      host.fields.delete(name);
+    };
+  }, [host, name]);
+  return null;
+}
+
+type Node = { type?: string; typeName?: string; props?: Record<string, unknown> };
+/** the $states a section's controls bind, and whether it already has a screen (curve, histogram) */
+function sectionParts(node: unknown, out = { targets: [] as string[], screen: false }) {
+  if (Array.isArray(node)) node.forEach((n) => sectionParts(n, out));
+  else if (node && typeof node === "object" && (node as Node).type === "element") {
+    const n = node as Node;
+    if (n.typeName === "Curve" || n.typeName === "Histogram") out.screen = true;
+    const t = targetOf(n.props?.value);
+    if (t) out.targets.push(t);
+    for (const v of Object.values(n.props ?? {})) sectionParts(v, out);
+  }
+  return out;
+}
+
 export function SectionView({ props, renderNode }: R) {
-  const { style } = useCtl(null);
+  const { style, host } = useCtl(null);
+  const streaming = useIsStreaming();
+  const parts = sectionParts(props.children);
+  const kind = streaming ? null : scopeKind(new Set(parts.targets.flatMap((t) => (host.targets[t] ?? []).map((x) => x.op))), parts.screen);
+  const show = !!kind && host.claimScope(kind, String(props.title ?? ""));
   return (
     <section className="sec ctl" style={style}>
       <h3 className="sec-title">
         {props.title}
         {props.hint ? <span className="sec-hint">{String(props.hint)}</span> : null}
       </h3>
+      {show && <Scope kind={kind!} />}
       <div className="sec-body">{renderNode(props.children)}</div>
     </section>
   );

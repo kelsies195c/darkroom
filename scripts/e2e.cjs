@@ -208,6 +208,43 @@ async function settle(page) {
   ok("the share link carries no photo", !/samples|data:image|blob:/.test(decodeURIComponent(link)) && link.length < 4000);
   await tab.close();
 
+  // drags outside the controls: a histogram zone turns its knob; the focus point on the photo moves the blur
+  const t2 = await ctx.newPage();
+  t2.on("pageerror", (e) => errors.push(e.message));
+  await t2.goto(`${URL}/?replay=indoor-fix`, { waitUntil: "networkidle" });
+  await t2.waitForSelector(".rack-foot", { timeout: 60000 });
+  await t2.waitForTimeout(1500);
+  const shadowsKnob = t2.locator(".knob", { hasText: "Shadows" }).locator(".knob-dial");
+  const sBefore = Number(await shadowsKnob.getAttribute("aria-valuenow"));
+  const hb = await t2.locator(".tscope canvas").boundingBox();
+  await t2.mouse.move(hb.x + hb.width * 0.15, hb.y + hb.height / 2);
+  await t2.mouse.down();
+  await t2.mouse.move(hb.x + hb.width * 0.15 + 70, hb.y + hb.height / 2, { steps: 8 });
+  await t2.mouse.up();
+  await t2.waitForTimeout(600);
+  const sAfter = Number(await shadowsKnob.getAttribute("aria-valuenow"));
+  await t2.screenshot({ path: path.join(OUT, "scope-drag-1440.jpg"), type: "jpeg", quality: 82 });
+  ok("dragging the histogram's shadows zone turns the Shadows knob", sAfter > sBefore, { sBefore, sAfter });
+  ok("the scopes are there: histogram and vectorscope", (await t2.locator(".tscope").count()) === 1 && (await t2.locator(".vscope").count()) === 1);
+  await t2.goto(`${URL}/?replay=statue-face`, { waitUntil: "networkidle" });
+  await t2.waitForSelector(".rack-foot", { timeout: 60000 });
+  await t2.waitForTimeout(1500);
+  const blurX = () => t2.evaluate(() => window.__darkroom.ops().find((o) => o.op === "blur")?.params.x);
+  const fx0 = await blurX();
+  const pb = await t2.locator(".focus-puck").boundingBox();
+  const cb = await t2.locator("canvas.photo").boundingBox();
+  await t2.mouse.move(pb.x + pb.width / 2, pb.y + pb.height / 2);
+  await t2.mouse.down();
+  await t2.mouse.move(cb.x + cb.width * 0.3, cb.y + cb.height * 0.4, { steps: 10 });
+  await t2.mouse.up();
+  await t2.waitForTimeout(800);
+  const fx1 = await blurX();
+  await t2.screenshot({ path: path.join(OUT, "focus-drag-1440.jpg"), type: "jpeg", quality: 82 });
+  ok("dragging the focus point on the photo moves the blur centre", Math.abs(fx1 - 0.3) < 0.03 && fx1 !== fx0, { fx0, fx1 });
+  ok("a detail section shows a 100% loupe", (await t2.locator(".loupe canvas").count()) === 1);
+  ok("on-photo and scope drags make 0 model calls", (await calls(t2)) === 0);
+  await t2.close();
+
   ok("no page errors", errors.length === 0, errors.slice(0, 3));
   await ctx.close();
 

@@ -4,7 +4,12 @@
 // wipe, report finished gestures (for undo), and know whether to animate in or spotlight.
 
 import { createContext, useContext, useSyncExternalStore } from "react";
+import type { Img } from "@/engine/cpu";
 import type { ImageStats } from "@/engine/stats";
+import type { Target } from "./program";
+
+/** one $state, read and written from outside its control */
+export type Field = { get(): unknown; set(v: unknown): void };
 
 export type Host = {
   setRecipe(raw: unknown, title: string): void;
@@ -20,6 +25,17 @@ export type Host = {
   defaults: Record<string, unknown>;
   nextIndex(): number;
   reducedMotion: boolean;
+  /** which recipe parameters each $state moves */
+  targets: Record<string, Target[]>;
+  /** setters for every $state of the rack (filled by the rack's bridge): drags outside the controls move them */
+  fields: Map<string, Field>;
+  /** the edited and untouched photo, small (scopes) */
+  edited(): Img | null;
+  original(): Img | null;
+  /** a 1:1 crop of the edited preview around (cx, cy) in 0..1 */
+  loupe(cx: number, cy: number, w: number, h: number): Img | null;
+  /** first section to ask for a scope kind gets it */
+  claimScope(kind: string, id: string): boolean;
 };
 
 const noop: Host = {
@@ -34,6 +50,12 @@ const noop: Host = {
   defaults: {},
   nextIndex: () => 0,
   reducedMotion: false,
+  targets: {},
+  fields: new Map(),
+  edited: () => null,
+  original: () => null,
+  loupe: () => null,
+  claimScope: () => false,
 };
 
 export const HostContext = createContext<Host>(noop);

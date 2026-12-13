@@ -83,6 +83,21 @@ Decisions made while building, and why. Things that could not be done are at the
   film canister because the brand is film; its moods are tied to real state (busy = a request or stream is running,
   oops = an error is on screen, happy = for 2.6 s after a look lands).
 
+## Pins, scopes, drags, links (ideas taken from RackSmith's fault pins, module scopes, two-way drags and share hash)
+- Pins are measured, not guessed by the model: an 8×6 grid of the untouched photo. A colour cast is only pinned on
+  the warm (tungsten) side and only when 60% of the frame's non-vivid mid-tones lean the same way: on the samples a
+  frame-wide blue or green lean was always sea, sky or lawn, and a pin there would be wrong.
+- Clicking a pin sends its fix as an ordinary ask or follow-up (one model call). A pin's state comes from the edited
+  frame, so it can also go green from a knob turn alone.
+- One scope per kind per rack (first section to ask gets it), and none while streaming. A section with a Curve or a
+  Histogram already has a screen and gets no tone scope.
+- The rack's controls are not the only writers of $state: a bridge (react-lang's useStateField with a synthetic
+  `$value` binding) gives the studio a setter per $state. Drags call it; the knob bound to the same $state turns.
+- The blur's centre is made a $state by `bindFocus` after the self-heal (only when the model wrote literals); the
+  puck uses whichever $states move blur.x / blur.y, the model's own names included.
+- Share links use the URL fragment (never sent to a server) and the same guard as imported files; about 800
+  characters for the 90s film look.
+
 ## Demo film
 - The 90s film beat uses the recorded look (labelled as a replay at its real timing). A live ask for the same look
   once came back without a grain control, and the beat is about turning the grain knob. The follow-up on it is typed

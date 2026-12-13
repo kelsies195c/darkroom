@@ -760,6 +760,46 @@ kbd {
   font-weight: 500;
 }
 
+/* the blur's focus point, draggable on the photo */
+.focus-puck {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: move;
+  touch-action: none;
+  z-index: 3;
+}
+.focus-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+  background: radial-gradient(circle, #fff 0 3px, transparent 3.5px);
+  transition: transform 0.2s var(--spring);
+}
+.focus-puck:hover .focus-ring,
+.focus-puck:active .focus-ring {
+  transform: scale(1.12);
+}
+.focus-l {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 5px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(42, 31, 25, 0.86);
+  color: #fff3e6;
+  font: 600 11.5px/1.3 var(--f-ui);
+  white-space: nowrap;
+}
+
 /* film edge print under the frame: frame number, the step, the size */
 .edge {
   position: absolute;
@@ -1781,6 +1821,83 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .tag[data-tone="accent"] {
   border-color: var(--safelight);
   color: var(--safelight-2);
+}
+
+/* section scopes: dark instruments at the top of a section */
+.scope {
+  margin: -2px 0 14px;
+  border-radius: 8px;
+  background: #110e0d;
+  color: #d9c7b2;
+  overflow: hidden;
+  position: relative;
+}
+.scope canvas {
+  display: block;
+  width: 100%;
+}
+.scope-l {
+  font-size: 11px;
+  line-height: 1.35;
+  color: #bfae9c;
+}
+.loupe canvas {
+  height: 118px;
+  cursor: grab;
+  touch-action: none;
+  image-rendering: pixelated;
+}
+.loupe canvas:active {
+  cursor: grabbing;
+}
+.loupe .scope-l {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(17, 14, 13, 0.72);
+}
+.vscope {
+  display: grid;
+  grid-template-columns: 124px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 12px 8px 8px;
+}
+.vscope canvas {
+  width: 124px;
+  height: 124px;
+}
+.scope-side {
+  display: grid;
+  gap: 4px;
+}
+.scope-t {
+  font: 600 13px/1.2 var(--f-display);
+  color: #fff3e6;
+}
+.scope-v {
+  font: 700 17px/1.2 var(--f-display);
+  color: #ff8466;
+}
+.tscope canvas {
+  height: 76px;
+}
+.tscope canvas[data-drag] {
+  cursor: ew-resize;
+  touch-action: none;
+}
+.tscope-zones {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 4px 0 6px;
+  text-align: center;
+  font: 500 11px/1.2 var(--f-ui);
+  color: #8c7d70;
+}
+.tscope-zones [data-on] {
+  color: #fff3e6;
 }
 
 /* program view */

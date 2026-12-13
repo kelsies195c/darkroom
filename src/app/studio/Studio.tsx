@@ -11,9 +11,9 @@ import { computeStats, contextText, type ImageStats } from "@/engine/stats";
 import { ACCEPT, decodeFile, decodeUrl, download, exportImage, fitBitmap } from "@/lib/image";
 import { loadPresets, makePreset, presetsFromFile, presetsToFile, savePresets, type Preset } from "@/lib/presets";
 import { OfflineError, generate, replayFetcher, type Recording } from "@/rack/generate";
-import { HostContext, type Host } from "@/rack/host";
+import { type Field, HostContext, type Host } from "@/rack/host";
 import { library } from "@/rack/library";
-import { bakeState, evaluateProgram, fallbackRack, patchedStates } from "@/rack/program";
+import { bakeState, evaluateProgram, fallbackRack, patchedStates, stateTargets, type Target } from "@/rack/program";
 import { SAMPLES, sampleById, type Sample } from "@/data/samples";
 import REPLAYS from "@/data/replays.json";
 import { Batch } from "./Batch";
@@ -59,6 +59,52 @@ function createStateStore() {
   };
 }
 
+// The blur's focus point, on the photo: drag it (or use the arrow keys) and the knobs' blur follows.
+function FocusPuck({ nx, ny, subscribe, fields, canvas, onDone }: { nx: string; ny: string; subscribe: (f: () => void) => () => void; fields: Map<string, Field>; canvas: () => HTMLCanvasElement | null; onDone: () => void }) {
+  // read through the rack's bridge: the knob store only learns a value once it changes
+  const pos = useSyncExternalStore(subscribe, () => `${fields.get(nx)?.get()},${fields.get(ny)?.get()}`, () => "");
+  const drag = useRef(false);
+  const [x, y] = pos.split(",").map(Number);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  const put = (px: number, py: number) => {
+    fields.get(nx)?.set(Math.round(Math.min(1, Math.max(0, px)) * 100) / 100);
+    fields.get(ny)?.set(Math.round(Math.min(1, Math.max(0, py)) * 100) / 100);
+  };
+  const at = (e: React.PointerEvent) => {
+    const r = canvas()?.getBoundingClientRect();
+    if (r) put((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+  };
+  return (
+    <button
+      type="button"
+      className="focus-puck"
+      style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
+      aria-label={`Focus point at ${Math.round(x * 100)}%, ${Math.round(y * 100)}%. Drag it, or use the arrow keys, to move what stays sharp.`}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        drag.current = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => drag.current && at(e)}
+      onPointerUp={() => {
+        if (!drag.current) return;
+        drag.current = false;
+        onDone();
+      }}
+      onKeyDown={(e) => {
+        const d = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.02], ArrowDown: [0, 0.02] }[e.key];
+        if (!d) return;
+        e.preventDefault();
+        put(x + d[0], y + d[1]);
+      }}
+      onKeyUp={(e) => e.key.startsWith("Arrow") && onDone()}
+    >
+      <span className="focus-ring" aria-hidden />
+      <span className="focus-l">Focus</span>
+    </button>
+  );
+}
+
 export default function Studio() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -74,6 +120,9 @@ export default function Studio() {
   const statsRef = useRef<ImageStats | null>(null);
   const editedRef = useRef<{ img: Img; stats: ImageStats } | null>(null);
   const [faults, setFaults] = useState<Fault[]>([]);
+  const origImgRef = useRef<Img | null>(null);
+  const fieldsRef = useRef(new Map<string, Field>());
+  const claimsRef = useRef(new Map<string, string>());
   const [pinsOn, setPinsOn] = useState(true);
   const statsSubs = useRef(new Set<() => void>());
   const contextRef = useRef<{ text: string; stats: ImageStats } | null>(null);
@@ -131,6 +180,19 @@ export default function Studio() {
   const raf = useRef(0);
   const statsTimer = useRef(0);
   const fit = useRef({ w: 0, h: 0 });
+
+  // a value changed (the knob store) or a frame was drawn (the edited stats): either can move the focus point
+  const subscribeAll = useCallback(
+    (f: () => void) => {
+      const a = stateStore.subscribe(f);
+      statsSubs.current.add(f);
+      return () => {
+        a();
+        statsSubs.current.delete(f);
+      };
+    },
+    [stateStore],
+  );
 
   const subscribeEdited = useCallback((f: () => void) => {
     statsSubs.current.add(f);
@@ -237,6 +299,7 @@ export default function Studio() {
         const stats = computeStats(px, full.width, full.height);
         contextRef.current = { text: contextText(stats), stats };
         editedRef.current = null;
+        origImgRef.current = px;
         setFaults(findFaults(px, stats));
         setPinsOn(true);
         fit.current = { w: 0, h: 0 };
@@ -608,7 +671,14 @@ export default function Studio() {
   const idx = useRef(0);
   useEffect(() => {
     idx.current = 0;
+    claimsRef.current.clear();
   }, [look?.key]);
+  // what each $state moves; not recomputed for every streamed chunk of a follow-up
+  const targetsRef = useRef<Record<string, Target[]>>({});
+  const targets = useMemo(() => {
+    if (!busy) targetsRef.current = look?.program ? stateTargets(look.program) : {};
+    return targetsRef.current;
+  }, [look?.program, busy]);
 
   const host: Host = useMemo(
     () => ({
@@ -640,8 +710,28 @@ export default function Studio() {
       defaults,
       nextIndex: () => idx.current++,
       reducedMotion,
+      targets,
+      fields: fieldsRef.current,
+      edited: () => editedRef.current?.img ?? null,
+      original: () => origImgRef.current,
+      loupe(cx, cy, w, h) {
+        const p = pipeRef.current;
+        if (!p?.sourceSize) return null;
+        const out = p.outputSize(opsRef.current);
+        const tw = Math.max(1, Math.min(w, out.w));
+        const th = Math.max(1, Math.min(h, out.h));
+        const x = Math.round(Math.min(out.w - tw, Math.max(0, cx * out.w - tw / 2)));
+        const y = Math.round(Math.min(out.h - th, Math.max(0, cy * out.h - th / 2)));
+        p.render(opsRef.current, { offscreen: true, tile: { x, y, w: tw, h: th }, width: out.w, height: out.h });
+        return p.readPixels();
+      },
+      claimScope(kind, id) {
+        const owner = claimsRef.current.get(kind);
+        if (owner === undefined) claimsRef.current.set(kind, id);
+        return (owner ?? id) === id;
+      },
     }),
-    [requestDraw, push, spot, entering, defaults, reducedMotion],
+    [requestDraw, push, spot, entering, defaults, reducedMotion, targets, stateStore],
   );
 
   const tools = useMemo(
@@ -751,6 +841,9 @@ export default function Studio() {
   const streaming = stream !== null;
   // pins are placed in source coordinates: a crop moves the frame, so they step aside
   const cropped = opsRef.current.some((o) => o.op === "crop" && o.on);
+  // the $states behind the blur's centre (the model's own, or $focusX / $focusY bound by bindFocus)
+  const bound = (key: string) => Object.entries(targets).find(([, ts]) => ts.some((t) => t.op === "blur" && t.key === key))?.[0];
+  const focus = bound("x") && bound("y") ? ([bound("x")!, bound("y")!] as const) : null;
   // Roll cheers for a moment when a look lands
   const [cheer, setCheer] = useState(false);
   useEffect(() => {
@@ -949,6 +1042,9 @@ export default function Studio() {
               </div>
             )}
             {developing && <div className="develop" aria-hidden />}
+            {look?.program && !streaming && !cropped && wipe <= 0.02 && focus && (
+              <FocusPuck nx={focus[0]} ny={focus[1]} subscribe={subscribeAll} fields={fieldsRef.current} canvas={() => canvasRef.current} onDone={() => push("Focus point", "control")} />
+            )}
             {photo && (
               <Pins
                 faults={faults}
