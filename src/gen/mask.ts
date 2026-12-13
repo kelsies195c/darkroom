@@ -168,7 +168,7 @@ export function cutMask(m: Mask, r: Rect, w: number, h: number): Mask {
 // original where the mask is empty (both should show the same scene there) and correct each channel's mean and
 // spread before blending, so the edge disappears.
 
-export function colorMatch(patch: Img, orig: Img, mask: Mask): Img {
+export function colorMatch(patch: Img, orig: Img, mask: Mask, weight?: Mask): Img {
   // all three are the same size (the crop)
   const s = [0, 0, 0, 0, 0, 0];
   const q = [0, 0, 0, 0, 0, 0];
@@ -199,10 +199,20 @@ export function colorMatch(patch: Img, orig: Img, mask: Mask): Img {
   }
   const out = new Uint8ClampedArray(patch.data.length);
   for (let i = 0; i < patch.data.length; i += 4) {
-    for (let c = 0; c < 3; c++) out[i + c] = patch.data[i + c] * gain[c] + off[c];
+    const k = weight ? weight.data[i >> 2] / 255 : 1;
+    for (let c = 0; c < 3; c++) out[i + c] = patch.data[i + c] + (patch.data[i + c] * gain[c] + off[c] - patch.data[i + c]) * k;
     out[i + 3] = 255;
   }
   return { w: patch.w, h: patch.h, data: out };
+}
+
+/** where a seam correction applies: fully at and outside the mask's edge, fading to nothing `r` px inside it (so a
+ *  new sunset keeps its colours and only its border meets the photo's light) */
+export function seamWeight(mask: Mask, r: number): Mask {
+  const inner = feather(grow(mask, -r), r);
+  const data = new Uint8Array(mask.data.length);
+  for (let i = 0; i < data.length; i++) data[i] = 255 - inner.data[i];
+  return { w: mask.w, h: mask.h, data };
 }
 
 /**

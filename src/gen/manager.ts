@@ -3,7 +3,7 @@
 
 import type { Img } from "@/engine/cpu";
 import { cacheKey, getLayer, putLayer, type LayerSource, type Stored } from "./cache";
-import { bbox, colorMatch, composite, cropFor, cutImg, cutMask, feather, grow, resampleMask, type Mask } from "./mask";
+import { bbox, colorMatch, composite, cropFor, cutImg, cutMask, feather, grow, resampleMask, seamWeight, type Mask } from "./mask";
 import { blobs, canonical, describe, parseMask, refine, SCAN, union, type Found } from "./segments";
 
 export type GenKind = "remove" | "fill";
@@ -226,12 +226,18 @@ export class GenManager {
     if (word === "selection" || !word) return "selection";
     // a removal looks closely (small, distant things); a fill's area is usually large (a sky, a table)
     const fine = spec.kind === "remove";
-    const sk = fine ? `${word}:fine` : word;
+    const sk = `${word}:${fine ? "fine" : "fill"}`;
     let f = this.scans.get(sk);
     if (!f) {
       const v = await this.v();
       const onProgress = (t: string | null) => this.patch(spec.i, { progress: t });
-      f = fine ? await v.scanFine(base, word, onProgress) : (await v.scan(base, [word], onProgress))[0];
+      if (fine) f = await v.scanFine(base, word, onProgress);
+      else {
+        // a region to repaint (a sky down to the peaks): a lower bar than the photo summary, then edge-snapped below
+        const found = this.scans.get(word) ?? (await v.scan(base, [word], onProgress))[0];
+        const bl = blobs(found.prob, word, 60, 0.002);
+        f = { ...found, blobs: bl, area: bl.reduce((a, x) => a + x.area, 0) };
+      }
       this.scans.set(sk, f);
     }
     const picked = this.picks.get(spec.i);
@@ -398,7 +404,7 @@ export class GenManager {
     // compare at the result's size: the original crop and the mask, scaled up to it
     const origUp = cutImg(base, crop.rect, raw.w, raw.h);
     const m = cutMask(mask, crop.rect, raw.w, raw.h);
-    const patch = colorMatch(raw, origUp, grow(m, Math.round(raw.w / 64)));
+    const patch = colorMatch(raw, origUp, grow(m, Math.round(raw.w / 64)), seamWeight(m, Math.round(raw.w / 64)));
     return { key, rect: crop.rect, patch, mask: whole ? m : feather(m, Math.max(2, Math.round(raw.w / 200))), source: "local", ms, model: MODEL_LABEL };
   }
 

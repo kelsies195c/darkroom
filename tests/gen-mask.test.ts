@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bbox, colorMatch, composite, coverage, cropFor, cutImg, cutMask, emptyMask, feather, grow, resampleMask, type Mask } from "@/gen/mask";
+import { bbox, colorMatch, composite, coverage, cropFor, cutImg, cutMask, emptyMask, feather, grow, resampleMask, seamWeight, type Mask } from "@/gen/mask";
 import { blobs, canonical, describe as describeFound, refine, union } from "@/gen/segments";
 import { batch, encode, makeTokenizer } from "@/gen/clipBpe";
 
@@ -122,5 +122,19 @@ describe("word masks", () => {
     const b = batch(["cat", "a cat"], t);
     expect(b.ids[0]).toEqual([49406, 2368, 49407, 49407]);
     expect(b.mask[0]).toEqual([1, 1, 1, 0]);
+  });
+
+  it("seam correction fades from the mask's edge to nothing deep inside", () => {
+    const W = 200;
+    const m = { w: W, h: 1, data: new Uint8Array(W).map((_, x) => (x >= 60 && x < 140 ? 255 : 0)) };
+    const w = seamWeight(m, 8);
+    expect(w.data[30]).toBe(255); // outside
+    expect(w.data[61]).toBeGreaterThan(150); // at the edge
+    expect(w.data[100]).toBe(0); // deep inside: the new content keeps its colour
+    const patch = { w: W, h: 1, data: new Uint8ClampedArray(W * 4).map((_, i) => (i % 4 === 3 ? 255 : 200)) };
+    const orig = { w: W, h: 1, data: new Uint8ClampedArray(W * 4).map((_, i) => (i % 4 === 3 ? 255 : 100)) };
+    const out = colorMatch(patch, orig, m, w);
+    expect(out.data[100 * 4]).toBe(200);
+    expect(out.data[61 * 4]).toBeLessThan(170);
   });
 });
