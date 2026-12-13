@@ -17,10 +17,11 @@ const WORDS: Record<string, string[]> = {
   person: ["person", "people", "persons", "man", "men", "woman", "women", "tourist", "tourists", "pedestrian", "pedestrians", "passersby", "crowd", "guy", "girl", "boy", "kid", "kids", "child", "children", "someone", "figure", "figures", "photobomber", "photobombers"],
   car: ["car", "cars", "vehicle", "vehicles", "traffic", "van", "taxi"],
   sky: ["sky", "skies", "clouds"],
-  tree: ["tree", "trees", "foliage", "bushes"],
+  tree: ["tree", "trees", "foliage", "bushes", "hedge", "hedges", "leaves", "greenery"],
   building: ["building", "buildings", "house", "houses", "facade"],
   ground: ["ground", "floor", "pavement", "sidewalk"],
-  table: ["table", "tabletop", "desk"],
+  table: ["table", "tabletop", "desk", "tablecloth", "table cloth"],
+  grass: ["grass", "lawn", "field", "meadow"],
   water: ["water", "lake", "sea", "ocean", "river"],
 };
 
@@ -35,6 +36,12 @@ export function canonical(word: string): string {
     .trim();
   for (const [name, list] of Object.entries(WORDS)) if (list.includes(w)) return name;
   return w;
+}
+
+/** a gen op's mask: a word, or everything but a word ("not dog", "behind the dog", "background of the dog") */
+export function parseMask(mask: string): { word: string; invert: boolean } {
+  const m = /^\s*(?:not|everything but|all but|except|everything except|behind|background of|background behind)\s+(.+)$/i.exec(mask);
+  return m ? { word: canonical(m[1]), invert: true } : { word: canonical(mask), invert: false };
 }
 
 const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));

@@ -6,5 +6,13 @@
   { "id": "night-bw", "sample": "night", "prompt": "make it a black-and-white street photo, gritty", "follow": ["more grain"] },
   { "id": "udon-bright", "sample": "food", "prompt": "warm, bright, appetising magazine shot", "follow": ["less saturated"] },
   { "id": "harbour-polaroid", "sample": "travel", "prompt": "faded polaroid from a summer holiday", "follow": ["more light leak"] },
-  { "id": "dog-dreamy", "sample": "pet", "prompt": "soft dreamy pastel look", "follow": ["a bit sharper"] }
+  { "id": "dog-dreamy", "sample": "pet", "prompt": "soft dreamy pastel look", "follow": ["a bit sharper"] },
+  { "id": "street-tourists", "sample": "street", "prompt": "remove the tourists", "follow": ["a little warmer"], "gen": true },
+  { "id": "night-crowd", "sample": "night", "prompt": "remove the crowd, keep the neon", "follow": ["more neon glow"], "gen": true },
+  { "id": "lake-sunset", "sample": "landscape", "prompt": "replace the sky with a sunset, then a warm film look", "follow": ["make the sunset more purple"], "gen": true },
+  { "id": "harbour-storm", "sample": "travel", "prompt": "make the sky a stormy evening", "follow": ["darker and colder"], "gen": true },
+  { "id": "dog-snow", "sample": "pet", "prompt": "put the dog on a snowy field", "follow": ["colder light"], "gen": true },
+  { "id": "udon-wood", "sample": "food", "prompt": "change the tablecloth to a dark wooden table", "follow": ["moodier light"], "gen": true },
+  { "id": "cafe-tulips", "sample": "indoor", "prompt": "put a vase of tulips on the table", "follow": ["warmer, cosy evening"], "gen": true },
+  { "id": "statue-park", "sample": "portrait", "prompt": "replace the hedge with a park at golden hour", "follow": ["softer background"], "gen": true }
 ]

@@ -4,7 +4,7 @@
 import type { Img } from "@/engine/cpu";
 import { cacheKey, getLayer, putLayer, type LayerSource, type Stored } from "./cache";
 import { bbox, colorMatch, composite, cropFor, cutImg, cutMask, feather, grow, resampleMask, type Mask } from "./mask";
-import { blobs, canonical, describe, refine, SCAN, union, type Found } from "./segments";
+import { blobs, canonical, describe, parseMask, refine, SCAN, union, type Found } from "./segments";
 
 export type GenKind = "remove" | "fill";
 export type LayerSpec = { i: number; kind: GenKind; mask: string; prompt: string; seed: number; strength: number };
@@ -44,9 +44,11 @@ const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
 
 /** the instruction the image model gets for one area of the crop */
 export function editPrompt(kind: GenKind, mask: string, prompt: string): string {
-  const what = canonical(mask);
-  if (what === "all" || what === "selection" || !what) return `${prompt}. Keep the composition, framing, perspective and subjects the same. Photorealistic.`;
-  return `Edit this photo: replace the ${what} with ${prompt.replace(/\.$/, "")}. Keep everything that is not ${what} exactly the same, with the same framing and perspective. Photorealistic.`;
+  const { word: what, invert } = parseMask(mask);
+  const p = prompt.replace(/\.$/, "");
+  if (what === "all" || what === "selection" || !what) return `${p}. Keep the composition, framing, perspective and subjects the same. Photorealistic.`;
+  if (invert) return `Edit this photo: keep the ${what} exactly as it is and change everything around it to ${p}. Same framing and perspective. Photorealistic.`;
+  return `Edit this photo: where the ${what} is, show ${p}. Keep everything that is not ${what} exactly the same, with the same framing and perspective. Photorealistic.`;
 }
 
 async function toPng(img: Img): Promise<Blob> {
@@ -219,7 +221,7 @@ export class GenManager {
   private async resolveMask(spec: LayerSpec, base: Img): Promise<Mask | string> {
     const brush = this.brushes.get(spec.i);
     if (brush) return brush;
-    const word = canonical(spec.mask);
+    const { word, invert } = parseMask(spec.mask);
     if (word === "all") return { w: base.w, h: base.h, data: new Uint8Array(base.w * base.h).fill(255) };
     if (word === "selection" || !word) return "selection";
     // a removal looks closely (small, distant things); a fill's area is usually large (a sky, a table)
@@ -241,8 +243,13 @@ export class GenManager {
       // a fill replaces a region (a sky): snap the soft mask to the photo's edges
       const r = refine(soft, base, Math.max(4, Math.round(base.w / 256)), 0.003);
       for (let i = 0; i < r.data.length; i++) r.data[i] = r.data[i] >= 110 ? 255 : r.data[i] < 40 ? 0 : r.data[i];
-      return r;
+      if (!invert) return r;
+      // everything but the subject: keep a small margin around it so its edge (fur, hair) stays the original
+      const keep = grow(r, Math.max(2, Math.round(base.w / 300)));
+      for (let i = 0; i < keep.data.length; i++) keep.data[i] = 255 - keep.data[i];
+      return keep;
     }
+    if (invert) return "invert-remove";
     // a removal must cover the whole object and a little of its shadow and halo
     for (let i = 0; i < soft.data.length; i++) soft.data[i] = soft.data[i] >= 90 ? 255 : 0;
     return grow(soft, Math.max(2, Math.round(base.w / 160)));
@@ -300,13 +307,15 @@ export class GenManager {
         const mask = await this.resolveMask(spec, base);
         if (gen !== this.gen) return;
         if (typeof mask === "string") {
-          const word = canonical(spec.mask);
+          const word = parseMask(spec.mask).word;
           const msg =
             mask === "selection"
               ? "Paint over what to change, then press Use selection."
               : mask === "none-picked"
                 ? "No areas picked. Pick one above, or paint."
-                : `Couldn't find “${word}” in this photo. Paint over it instead.`;
+                : mask === "invert-remove"
+                  ? "Removal takes a thing to remove, not everything around it. Paint over it instead."
+                  : `Couldn't find “${word}” in this photo. Paint over it instead.`;
           this.patch(spec.i, { status: "needs-selection", progress: null, error: msg });
           return;
         }
@@ -369,7 +378,9 @@ export class GenManager {
     fd.append("image", await toPng(img), "crop.png");
     fd.append("prompt", editPrompt(spec.kind, spec.mask, spec.prompt));
     fd.append("seed", String(spec.seed));
-    const up = (v: number) => Math.min(1024, Math.round((v * 2) / 16) * 16);
+    // 1.5× the crop, at most 768 px: about 6 s on an 8 GB GPU (1024 px needs ~7 GB of VRAM and 12 s)
+    const k = Math.min(1.5, 768 / Math.max(crop.outW, crop.outH));
+    const up = (v: number) => Math.round((v * k) / 16) * 16;
     fd.append("width", String(up(crop.outW)));
     fd.append("height", String(up(crop.outH)));
     const res = await fetch("/api/gen", { method: "POST", body: fd });

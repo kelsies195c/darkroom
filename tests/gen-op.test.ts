@@ -6,6 +6,7 @@ import { cacheKey } from "@/gen/cache";
 import { editPrompt } from "@/gen/manager";
 import { makePreset } from "@/lib/presets";
 import { evaluateProgram, guardProgram, stripGen } from "@/rack/program";
+import { parseMask } from "@/gen/segments";
 
 if (!globalThis.crypto?.subtle) (globalThis as { crypto: unknown }).crypto = webcrypto;
 
@@ -53,8 +54,19 @@ describe("the gen op", () => {
   });
 
   it("asks the image model for the area only", () => {
-    expect(editPrompt("fill", "the sky", "a sunset")).toMatch(/replace the sky with a sunset\. Keep everything that is not sky/);
+    expect(editPrompt("fill", "the sky", "a sunset")).toMatch(/where the sky is, show a sunset\. Keep everything that is not sky/);
+    expect(editPrompt("fill", "not dog", "a snowy field")).toMatch(/keep the dog exactly as it is and change everything around it to a snowy field/);
     expect(editPrompt("fill", "all", "make it winter")).toMatch(/^make it winter\. Keep the composition/);
+  });
+});
+
+describe("mask words", () => {
+  it("reads a word, or everything but a word", () => {
+    expect(parseMask("the tourists")).toEqual({ word: "person", invert: false });
+    expect(parseMask("not dog")).toEqual({ word: "dog", invert: true });
+    expect(parseMask("behind the dog")).toEqual({ word: "dog", invert: true });
+    expect(parseMask("background of the people")).toEqual({ word: "person", invert: true });
+    expect(parseMask("hedge")).toEqual({ word: "tree", invert: false });
   });
 });
 

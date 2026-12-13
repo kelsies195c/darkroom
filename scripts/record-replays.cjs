@@ -7,7 +7,9 @@ const url = process.env.DARKROOM_URL || "http://localhost:3210";
 
 (async () => {
   const browser = await chromium.launch({ headless: true, args: ["--mute-audio", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
-  for (const look of LOOKS) {
+  // ONLY=id,id records just those looks
+  const only = process.env.ONLY ? process.env.ONLY.split(",") : null;
+  for (const look of LOOKS.filter((l) => !only || only.includes(l.id))) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(url, { waitUntil: "networkidle" });
     await page.click("text=Photos");

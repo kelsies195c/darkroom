@@ -40,7 +40,8 @@ async function timed(fetcher: typeof fetch, url: string, init: RequestInit, sign
 
 const b64 = (s: string) => new Uint8Array(Buffer.from(s, "base64"));
 
-/** the local endpoint (stable-diffusion.cpp's sd-server, OpenAI-style image edits) */
+/** the local endpoint: stable-diffusion.cpp's sd-server (scripts/gen-local.sh), its synchronous JSON API with the
+ *  crop as the edit reference. 4 steps, cfg 1 (klein is distilled). The PNG comes back without metadata. */
 export function local(base: string, fetcher: typeof fetch = fetch, timeoutMs = 180_000): Provider {
   const url = base.replace(/\/$/, "");
   return {
@@ -48,19 +49,21 @@ export function local(base: string, fetcher: typeof fetch = fetch, timeoutMs = 1
     model: MODEL,
     async edit(r) {
       const t0 = Date.now();
-      const fd = new FormData();
-      fd.append("prompt", r.prompt);
-      fd.append("image[]", new Blob([r.image.slice()], { type: "image/png" }), "input.png");
-      fd.append("size", `${r.width}x${r.height}`);
-      fd.append("n", "1");
-      fd.append("output_format", "png");
-      fd.append("extra_args", JSON.stringify({ seed: r.seed, sample_steps: 4, cfg_scale: 1 }));
-      const res = await timed(fetcher, `${url}/v1/images/edits`, { method: "POST", body: fd }, r.signal, timeoutMs);
+      const body = JSON.stringify({
+        prompt: `${r.prompt}<sd_cpp_extra_args>{"embed_image_metadata":false}</sd_cpp_extra_args>`,
+        extra_images: [Buffer.from(r.image).toString("base64")],
+        width: r.width,
+        height: r.height,
+        steps: 4,
+        cfg_scale: 1,
+        seed: r.seed,
+      });
+      const res = await timed(fetcher, `${url}/sdapi/v1/txt2img`, { method: "POST", headers: { "Content-Type": "application/json" }, body }, r.signal, timeoutMs);
       if (!res.ok) throw new GenError("upstream", `The local image model failed (${res.status}).`, 502);
-      const j = (await res.json().catch(() => null)) as { data?: { b64_json?: string }[] } | null;
-      const img = j?.data?.[0]?.b64_json;
+      const j = (await res.json().catch(() => null)) as { images?: string[] } | null;
+      const img = j?.images?.[0];
       if (!img) throw new GenError("upstream", "The local image model returned no image.", 502);
-      return { png: b64(img), type: "image/png", ms: Date.now() - t0 };
+      return { png: b64(img.replace(/^data:image\/\w+;base64,/, "")), type: "image/png", ms: Date.now() - t0 };
     },
   };
 }

@@ -2386,9 +2386,10 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   border-color: var(--safelight);
 }
 
-.strength input[type="range"] {
-  width: 100%;
-  accent-color: var(--safelight);
+.strength input[type="range"],
+.brush-size input[type="range"] {
+  background: linear-gradient(90deg, var(--edge-2), var(--safelight)) center / 100% 4px no-repeat;
+  border-radius: 2px;
 }
 .strength-ends {
   display: flex;
@@ -2470,7 +2471,6 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 }
 .brush-size input {
   width: 90px;
-  accent-color: var(--safelight);
 }
 .replay-steps {
   margin: 0;

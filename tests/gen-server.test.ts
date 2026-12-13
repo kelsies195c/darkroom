@@ -10,21 +10,22 @@ const png = (w: number, h: number) => {
   return b;
 };
 const req = { image: png(400, 300), prompt: "a sunset sky", seed: 7, width: 800, height: 600 };
-const mock = (res: () => Response | Promise<Response>, seen: { url?: string; body?: FormData }[] = []) =>
+const mock = (res: () => Response | Promise<Response>, seen: { url?: string; body?: Record<string, any> }[] = []) =>
   (async (url: string, init?: RequestInit) => {
-    seen.push({ url, body: init?.body as FormData });
+    seen.push({ url, body: JSON.parse(String(init?.body ?? "{}")) });
     return res();
   }) as unknown as typeof fetch;
 
 describe("the local endpoint client (mocked fetch, no network)", () => {
   it("sends one image edit with the seed and reads the image back", async () => {
-    const seen: { url?: string; body?: FormData }[] = [];
-    const r = await local("http://gpu:7861/", mock(() => Response.json({ data: [{ b64_json: Buffer.from("PNGDATA").toString("base64") }] }), seen)).edit(req);
+    const seen: { url?: string; body?: Record<string, any> }[] = [];
+    const r = await local("http://gpu:7861/", mock(() => Response.json({ images: [Buffer.from("PNGDATA").toString("base64")] }), seen)).edit(req);
     expect(Buffer.from(r.png).toString()).toBe("PNGDATA");
-    expect(seen[0].url).toBe("http://gpu:7861/v1/images/edits");
-    expect(seen[0].body?.get("prompt")).toBe("a sunset sky");
-    expect(seen[0].body?.get("size")).toBe("800x600");
-    expect(JSON.parse(String(seen[0].body?.get("extra_args"))).seed).toBe(7);
+    expect(seen[0].url).toBe("http://gpu:7861/sdapi/v1/txt2img");
+    const b = seen[0].body!;
+    expect(b.prompt).toMatch(/^a sunset sky<sd_cpp_extra_args>\{"embed_image_metadata":false\}/);
+    expect([b.width, b.height, b.seed, b.steps, b.cfg_scale]).toEqual([800, 600, 7, 4, 1]);
+    expect(Buffer.from(b.extra_images[0], "base64").subarray(1, 4).toString()).toBe("PNG");
   });
 
   it("an endpoint that isn't running gives the run-it-locally message", async () => {
@@ -46,7 +47,7 @@ describe("the local endpoint client (mocked fetch, no network)", () => {
 
   it("a failed or empty reply is an error, never a silent fallback", async () => {
     expect((await local("http://g", mock(() => new Response("boom", { status: 500 }))).edit(req).catch((x) => x)).code).toBe("upstream");
-    expect((await local("http://g", mock(() => Response.json({ data: [] }))).edit(req).catch((x) => x)).code).toBe("upstream");
+    expect((await local("http://g", mock(() => Response.json({ images: [] }))).edit(req).catch((x) => x)).code).toBe("upstream");
   });
 
   it("is used only when DARKROOM_GEN_URL is set", () => {
