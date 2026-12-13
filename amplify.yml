@@ -1,10 +1,11 @@
-# AWS Amplify Hosting (Next.js SSR). Set OPENUI_LLM_API_BASE, OPENUI_LLM_API_KEY and OPENUI_LLM_MODEL as environment
+# AWS Amplify Hosting (Next.js SSR, Node 22). Set OPENUI_LLM_API_BASE, OPENUI_LLM_API_KEY and OPENUI_LLM_MODEL as environment
 # variables in the Amplify console; without them the app serves the recorded looks only.
 version: 1
 frontend:
   phases:
     preBuild:
       commands:
+        - nvm install 22 && nvm use 22
         - npm ci --no-audit --no-fund --ignore-scripts
     build:
       commands:
