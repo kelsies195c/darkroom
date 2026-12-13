@@ -34,7 +34,8 @@ type Deps = {
   flash(msg: string, tone?: "warn" | "info"): void;
 };
 
-type Done = Stored & { key: string };
+/** a finished result, with what made it (for recording sample fills) */
+type Done = Stored & { key: string; spec?: { kind: GenKind; mask: string; prompt: string; seed: number } };
 /** a fill recorded on a local GPU for a sample photo (public/recorded/) */
 export type Recorded = { sample: string; mask: string; prompt: string; seed: number; file: string; rect: Stored["rect"]; ms: number };
 
@@ -249,9 +250,10 @@ export class GenManager {
       // a fill replaces a region (a sky): snap the soft mask to the photo's edges
       const r = refine(soft, base, Math.max(4, Math.round(base.w / 256)), 0.003);
       for (let i = 0; i < r.data.length; i++) r.data[i] = r.data[i] >= 110 ? 255 : r.data[i] < 40 ? 0 : r.data[i];
-      if (!invert) return r;
-      // everything but the subject: keep a small margin around it so its edge (fur, hair) stays the original
-      const keep = grow(r, Math.max(2, Math.round(base.w / 300)));
+      // reach a few px past the edge, so no ring of the old background (grass, hedge) stays around the subject
+      const reach = Math.max(2, Math.round(base.w / 400));
+      if (!invert) return grow(r, reach);
+      const keep = grow(r, -reach);
       for (let i = 0; i < keep.data.length; i++) keep.data[i] = 255 - keep.data[i];
       return keep;
     }
@@ -272,7 +274,8 @@ export class GenManager {
   }
 
   private async loadRecorded(spec: LayerSpec): Promise<Stored | null> {
-    if (spec.kind !== "fill") return null;
+    // ?fresh: run everything on the local GPU (scripts/record-fills.cjs re-records)
+    if (spec.kind !== "fill" || (typeof location !== "undefined" && new URLSearchParams(location.search).has("fresh"))) return null;
     const hit = (await this.recordings()).find((r) => norm(r.mask) === norm(spec.mask) && norm(r.prompt) === norm(spec.prompt) && r.seed === spec.seed);
     if (!hit) return null;
     const img = (url: string) => fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(url)))).then(fromBlob);
@@ -282,7 +285,12 @@ export class GenManager {
     return { rect: hit.rect, patch, mask: { w: mask.w, h: mask.h, data: m }, source: "recorded", ms: hit.ms, model: MODEL_LABEL };
   }
 
-  /** a finished layer, for recording it (scripts/record-fills.cjs) */
+  /** every fill made on the local GPU in this session, with what made it (scripts/record-fills.cjs) */
+  localFills(): (Stored & { spec: NonNullable<Done["spec"]> })[] {
+    return [...this.results.values()].filter((d): d is Done & { spec: NonNullable<Done["spec"]> } => d.source === "local" && !!d.spec);
+  }
+
+  /** a finished layer */
   layerData(i: number): Stored | null {
     const d = this.doneFor(i);
     return d ? { rect: d.rect, patch: d.patch, mask: d.mask, source: d.source, ms: d.ms, model: d.model } : null;
@@ -335,6 +343,7 @@ export class GenManager {
         void putLayer(key, { rect: done.rect, patch: done.patch, mask: done.mask, source: done.source, ms: done.ms, model: done.model });
       }
       if (gen !== this.gen) return;
+      done.spec ??= { kind: spec.kind, mask: spec.mask, prompt: spec.prompt, seed: spec.seed };
       this.results.set(key, done);
       this.patch(spec.i, { status: "done", progress: null, source: done.source, ms: done.ms || Math.round(performance.now() - t0), thumb: await thumbOf(done.patch) });
       this.compose();
@@ -499,15 +508,25 @@ export class GenManager {
           const stored = await getLayer(key);
           if (stored) d = { ...stored, key };
         }
+        if (!d && !this.picks.get(i) && !this.brushes.has(i)) {
+          const rec = await this.loadRecorded(spec).catch(() => null);
+          if (rec) d = { ...rec, key };
+        }
         if (!d) {
           const mask = await this.resolveMask(spec, base);
           if (typeof mask === "string") return;
           const box = bbox(mask, 32);
           if (!box) return;
           d = spec.kind === "fill" ? await this.fill(spec, base, mask, box, key) : null;
-          if (!d) return;
+          if (!d) {
+            // no local GPU: the versions that weren't recorded can't be made here
+            const now = this.state.get(i);
+            if (now) this.patch(i, { variations: now.variations.map((x) => (x.status === "waiting" ? { ...x, status: "needs-endpoint" as Status } : x)) });
+            return;
+          }
           void putLayer(key, { rect: d.rect, patch: d.patch, mask: d.mask, source: d.source, ms: d.ms, model: d.model });
         }
+        d.spec ??= { kind: spec.kind, mask: spec.mask, prompt: spec.prompt, seed };
         this.results.set(key, d);
         const thumb = await thumbOf(d.patch);
         const now = this.state.get(i);

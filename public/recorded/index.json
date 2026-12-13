@@ -1,0 +1,352 @@
+[
+ {
+  "sample": "landscape",
+  "mask": "sky",
+  "prompt": "a warm sunset sky with glowing orange and pink clouds",
+  "seed": 42,
+  "file": "lake-sunset-42-d796c69a",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 5257
+ },
+ {
+  "sample": "landscape",
+  "mask": "sky",
+  "prompt": "a warm sunset sky with glowing orange and pink clouds",
+  "seed": 143,
+  "file": "lake-sunset-143-d796c69a",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 5081
+ },
+ {
+  "sample": "landscape",
+  "mask": "sky",
+  "prompt": "a warm sunset sky with glowing orange and pink clouds",
+  "seed": 144,
+  "file": "lake-sunset-144-d796c69a",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 5092
+ },
+ {
+  "sample": "landscape",
+  "mask": "sky",
+  "prompt": "a warm sunset sky with glowing orange and pink clouds",
+  "seed": 145,
+  "file": "lake-sunset-145-d796c69a",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 5094
+ },
+ {
+  "sample": "landscape",
+  "mask": "sky",
+  "prompt": "a warm sunset sky with glowing purple and orange clouds",
+  "seed": 42,
+  "file": "lake-sunset-42-199cb1fd",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 5254
+ },
+ {
+  "sample": "travel",
+  "mask": "sky",
+  "prompt": "a stormy evening sky with heavy dark clouds and faint streaks of distant lightning",
+  "seed": 42,
+  "file": "harbour-storm-42-aa09052a",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 5699
+ },
+ {
+  "sample": "travel",
+  "mask": "sky",
+  "prompt": "a stormy evening sky with heavy dark clouds and faint streaks of distant lightning",
+  "seed": 143,
+  "file": "harbour-storm-143-aa09052a",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 5172
+ },
+ {
+  "sample": "travel",
+  "mask": "sky",
+  "prompt": "a stormy evening sky with heavy dark clouds and faint streaks of distant lightning",
+  "seed": 144,
+  "file": "harbour-storm-144-aa09052a",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 6493
+ },
+ {
+  "sample": "travel",
+  "mask": "sky",
+  "prompt": "a stormy evening sky with heavy dark clouds and faint streaks of distant lightning",
+  "seed": 145,
+  "file": "harbour-storm-145-aa09052a",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 5399
+ },
+ {
+  "sample": "pet",
+  "mask": "not dog",
+  "prompt": "a snowy field with soft white snow and faint blue shadows",
+  "seed": 42,
+  "file": "dog-snow-42-9ff3c903",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 8236
+ },
+ {
+  "sample": "pet",
+  "mask": "not dog",
+  "prompt": "a snowy field with soft white snow and faint blue shadows",
+  "seed": 143,
+  "file": "dog-snow-143-9ff3c903",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 5530
+ },
+ {
+  "sample": "pet",
+  "mask": "not dog",
+  "prompt": "a snowy field with soft white snow and faint blue shadows",
+  "seed": 144,
+  "file": "dog-snow-144-9ff3c903",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 5989
+ },
+ {
+  "sample": "pet",
+  "mask": "not dog",
+  "prompt": "a snowy field with soft white snow and faint blue shadows",
+  "seed": 145,
+  "file": "dog-snow-145-9ff3c903",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 5916
+ },
+ {
+  "sample": "food",
+  "mask": "tablecloth",
+  "prompt": "a dark walnut wooden table with visible grain and subtle reflections",
+  "seed": 42,
+  "file": "udon-wood-42-1977abf7",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 6812
+ },
+ {
+  "sample": "food",
+  "mask": "tablecloth",
+  "prompt": "a dark walnut wooden table with visible grain and subtle reflections",
+  "seed": 143,
+  "file": "udon-wood-143-1977abf7",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 6882
+ },
+ {
+  "sample": "food",
+  "mask": "tablecloth",
+  "prompt": "a dark walnut wooden table with visible grain and subtle reflections",
+  "seed": 144,
+  "file": "udon-wood-144-1977abf7",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 7065
+ },
+ {
+  "sample": "food",
+  "mask": "tablecloth",
+  "prompt": "a dark walnut wooden table with visible grain and subtle reflections",
+  "seed": 145,
+  "file": "udon-wood-145-1977abf7",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 7088
+ },
+ {
+  "sample": "indoor",
+  "mask": "table",
+  "prompt": "a ceramic vase with a bouquet of bright red tulips on a wooden table",
+  "seed": 42,
+  "file": "cafe-tulips-42-b7b72d71",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 9540
+ },
+ {
+  "sample": "indoor",
+  "mask": "table",
+  "prompt": "a ceramic vase with a bouquet of bright red tulips on a wooden table",
+  "seed": 143,
+  "file": "cafe-tulips-143-b7b72d71",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 8101
+ },
+ {
+  "sample": "indoor",
+  "mask": "table",
+  "prompt": "a ceramic vase with a bouquet of bright red tulips on a wooden table",
+  "seed": 144,
+  "file": "cafe-tulips-144-b7b72d71",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 6998
+ },
+ {
+  "sample": "indoor",
+  "mask": "table",
+  "prompt": "a ceramic vase with a bouquet of bright red tulips on a wooden table",
+  "seed": 145,
+  "file": "cafe-tulips-145-b7b72d71",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 6910
+ },
+ {
+  "sample": "portrait",
+  "mask": "hedge",
+  "prompt": "a sunlit park with golden hour light, soft grass, and distant trees",
+  "seed": 42,
+  "file": "statue-park-42-65587731",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 6859
+ },
+ {
+  "sample": "portrait",
+  "mask": "hedge",
+  "prompt": "a sunlit park with golden hour light, soft grass, and distant trees",
+  "seed": 143,
+  "file": "statue-park-143-65587731",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 7071
+ },
+ {
+  "sample": "portrait",
+  "mask": "hedge",
+  "prompt": "a sunlit park with golden hour light, soft grass, and distant trees",
+  "seed": 144,
+  "file": "statue-park-144-65587731",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 7077
+ },
+ {
+  "sample": "portrait",
+  "mask": "hedge",
+  "prompt": "a sunlit park with golden hour light, soft grass, and distant trees",
+  "seed": 145,
+  "file": "statue-park-145-65587731",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 7173
+ }
+]
