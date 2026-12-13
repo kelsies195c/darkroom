@@ -50,7 +50,8 @@ export function Brush({ mask, onDone, onCancel }: { mask: Mask; onDone: (m: Mask
   };
 
   return (
-    <div className="brush-layer">
+    // the stage drags the before/after wipe: keep its pointer handling off the brush and its buttons
+    <div className="brush-layer" onPointerDown={(e) => e.stopPropagation()} onPointerMove={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
       <canvas
         ref={ref}
         width={mask.w}

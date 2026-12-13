@@ -1307,7 +1307,7 @@ export default function Studio() {
                 ))}
               </ul>
               <p className="rack-privacy">
-                <Icon name="lock" /> The model gets a five-line text summary of the photo. The pixels stay in this browser.
+                <Icon name="lock" /> The model gets a five-line text summary of the photo. The pixels stay in this browser; a fill sends a crop only to your own GPU.
               </p>
             </div>
           )}

@@ -93,6 +93,23 @@ async function replay(page, id, fresh = false) {
   const back = await layers(page);
   ok("redo brings it back from the cache", (await hasLayers(page)) && back[0].status === "done", back);
 
+  // paint what the word mask missed (the two people left of the middle), then use the selection
+  {
+    await page.click(".mask-chip[data-brush]");
+    await page.waitForSelector(".brush-canvas");
+    const r = await page.locator(".brush-canvas").boundingBox();
+    await page.mouse.move(r.x + r.width * 0.27, r.y + r.height * 0.66);
+    await page.mouse.down();
+    for (let k = 0; k <= 20; k++) await page.mouse.move(r.x + r.width * (0.27 + 0.11 * (k / 20)), r.y + r.height * (0.64 + 0.04 * Math.sin(k)));
+    await page.mouse.up();
+    await page.screenshot({ path: path.join(OUT, "brush-1440.png") });
+    await page.click(".brush-bar >> text=Use selection");
+    await page.waitForFunction(() => { const l = window.__darkroomGen.snapshot().layers[0]; return l.brushed && l.status === "done"; }, null, { timeout: 120000 });
+    await page.waitForTimeout(800);
+    ok("a painted selection is removed on the device", (await layers(page))[0].source === "device");
+    await page.screenshot({ path: path.join(OUT, "removal-brushed-1440.png") });
+  }
+
   // full-resolution export with the layer in it
   {
     const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 120000 }), page.keyboard.press("e")]);
