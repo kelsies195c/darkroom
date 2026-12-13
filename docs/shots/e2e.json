@@ -5,7 +5,7 @@
       "id": "indoor-fix",
       "width": 1440,
       "title": "Indoor Fix",
-      "ms": 3263,
+      "ms": 3522,
       "parts": [
         "ba",
         "fader",
@@ -18,7 +18,7 @@
       "id": "street-90s",
       "width": 1440,
       "title": "90s Film",
-      "ms": 3547,
+      "ms": 3960,
       "parts": [
         "curve",
         "fader",
@@ -32,7 +32,7 @@
       "id": "lake-teal",
       "width": 1440,
       "title": "Teal Mood",
-      "ms": 3946,
+      "ms": 3688,
       "parts": [
         "ba",
         "fader",
@@ -47,7 +47,7 @@
       "id": "statue-face",
       "width": 1440,
       "title": "Face Isolate",
-      "ms": 3498,
+      "ms": 4002,
       "parts": [
         "ba",
         "fader",
@@ -60,7 +60,7 @@
       "id": "night-bw",
       "width": 1440,
       "title": "Gritty B&W",
-      "ms": 3117,
+      "ms": 3091,
       "parts": [
         "ba",
         "fader",
@@ -73,7 +73,7 @@
       "id": "udon-bright",
       "width": 1440,
       "title": "Appetising",
-      "ms": 4162,
+      "ms": 4152,
       "parts": [
         "curve",
         "fader",
@@ -87,7 +87,7 @@
       "id": "harbour-polaroid",
       "width": 1440,
       "title": "Polaroid Fade",
-      "ms": 3642,
+      "ms": 3825,
       "parts": [
         "ba",
         "curve",
@@ -102,7 +102,7 @@
       "id": "dog-dreamy",
       "width": 1440,
       "title": "Dreamy Pastel",
-      "ms": 4167,
+      "ms": 4254,
       "parts": [
         "ba",
         "curve",
@@ -117,7 +117,7 @@
       "id": "indoor-fix",
       "width": 390,
       "title": "Indoor Fix",
-      "ms": 3260,
+      "ms": 3461,
       "parts": [
         "sec",
         "fader",
@@ -130,7 +130,7 @@
       "id": "street-90s",
       "width": 390,
       "title": "90s Film",
-      "ms": 3518,
+      "ms": 3660,
       "parts": [
         "sec",
         "curve",
@@ -144,7 +144,7 @@
       "id": "lake-teal",
       "width": 390,
       "title": "Teal Mood",
-      "ms": 3646,
+      "ms": 3678,
       "parts": [
         "sec",
         "wheel",
@@ -159,7 +159,7 @@
       "id": "statue-face",
       "width": 390,
       "title": "Face Isolate",
-      "ms": 3697,
+      "ms": 3743,
       "parts": [
         "sec",
         "fader",
@@ -172,7 +172,7 @@
       "id": "night-bw",
       "width": 390,
       "title": "Gritty B&W",
-      "ms": 3058,
+      "ms": 3033,
       "parts": [
         "sec",
         "fader",
@@ -185,7 +185,7 @@
       "id": "udon-bright",
       "width": 390,
       "title": "Appetising",
-      "ms": 3902,
+      "ms": 3878,
       "parts": [
         "sec",
         "fader",
@@ -199,7 +199,7 @@
       "id": "harbour-polaroid",
       "width": 390,
       "title": "Polaroid Fade",
-      "ms": 3648,
+      "ms": 3650,
       "parts": [
         "sec",
         "curve",
@@ -214,7 +214,7 @@
       "id": "dog-dreamy",
       "width": 390,
       "title": "Dreamy Pastel",
-      "ms": 4437,
+      "ms": 4384,
       "parts": [
         "sec",
         "fader",
@@ -429,12 +429,12 @@
     }
   },
   "frame": {
-    "frames": 124,
+    "frames": 120,
     "rafMedian": 16.699999999999818,
     "rafP95": 16.800000000000182,
     "renders": 40,
     "renderMedian": 0.6000000238418579,
-    "renderP95": 0.800000011920929,
+    "renderP95": 1.2999999523162842,
     "note": "headless Chromium with SwiftShader (CPU WebGL); a real GPU is much faster"
   }
 }

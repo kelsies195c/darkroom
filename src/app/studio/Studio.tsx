@@ -1205,7 +1205,6 @@ export default function Studio() {
             <button type="button" className="btn" data-variant="secondary" onClick={() => void copyLink()} title="A link to this look: the program and the knob positions, never the photo">
               <Icon name="link" /> Copy link
             </button>
-            <span className="rack-foot-note">Turning knobs makes no model calls</span>
           </div>
         )}
       </aside>

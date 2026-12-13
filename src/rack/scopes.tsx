@@ -133,7 +133,7 @@ function Vectorscope() {
       const [cb, cr] = cbcr(r, gg, b);
       const d = Math.hypot(cb, cr);
       const [x, y] = [R + (cb / d) * R * 0.8, R - (cr / d) * R * 0.8];
-      g.fillStyle = `rgba(${r * 340}, ${gg * 340}, ${b * 340}, 0.75)`;
+      g.fillStyle = "rgba(217, 199, 178, 0.5)";
       g.fillText(l, x, y);
     }
     // before in grey, now in its own colours

@@ -98,6 +98,14 @@ Decisions made while building, and why. Things that could not be done are at the
 - Share links use the URL fragment (never sent to a server) and the same guard as imported files; about 800
   characters for the 90s film look.
 
+## Polish pass (type and edges)
+- Bricolage Grotesque only at display sizes (titles, section heads, wordmark). At 13–15 px its small optical size
+  opened visible gaps inside words ("Temperat ure"), so labels, tabs and lists use IBM Plex Sans; the recipe and the
+  film edge print use Plex Mono, as edge printing on film is.
+- Section heads are now larger and darker than control labels (the hierarchy was inverted).
+- The footer's "no model calls" note went: the calls counter in the top bar already says it, and the note wrapped.
+- On a phone the edge print drops the history label when the pins toggle is shown, instead of colliding with it.
+
 ## Demo film
 - The 90s film beat uses the recorded look (labelled as a replay at its real timing). A live ask for the same look
   once came back without a grain control, and the beat is about turning the grain knob. The follow-up on it is typed
