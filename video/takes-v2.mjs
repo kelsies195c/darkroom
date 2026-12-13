@@ -6,6 +6,11 @@
 //              then the before/after wipe dragged across the photo                         -> 1 model request
 //   v2-sky     landscape, typed "replace the sky with a sunset, then a warm film look" (live): the sky
 //              is filled by FLUX.2 klein on the local GPU; then undo / redo through the drying line     -> 1 model request
+//   v3-prog / v3-ctl  the same recorded 90s film replay with the Program tab or the Controls tab open, for the
+//              split screen (the replay streams at its recorded timing, so the two takes line up on its end)
+//   v3-remove  street photo, "remove the tourists" (live), the brush adds the people the word mask missed, the wipe
+//   v3-sky     street photo, "replace the sky with a sunset" (live), then Make 4 versions
+//   v3-follow  the 90s film replay, then the typed follow-up "add a vignette I can control" (live)
 // v1's takes (takes.mjs) are left as they are. The takes that type a first ask open with ?replay=none: no sample is
 // opened at start, so the drying line's "Original" is the photo picked in the take.
 import { BASE, setup } from "./rec.mjs";
@@ -69,7 +74,7 @@ async function turn(knob, dx, dy, ms = 1400) {
   mark("drag-end");
 }
 
-if (take === "v2-film") {
+if (["v2-film", "v3-prog", "v3-ctl", "v3-follow"].includes(take)) {
   // record from the first frame: the replay starts as soon as the photo is in
   await page.goto(`${BASE}/?replay=street-90s`, { waitUntil: "commit" });
   await start();
@@ -183,6 +188,109 @@ if (take === "v2-hook") {
   mark("back");
   await cur.hide();
   await pause(2600);
+}
+
+if (take === "v3-prog" || take === "v3-ctl") {
+  if (take === "v3-prog") {
+    const tab = page.getByRole("tab", { name: "Program" }).or(page.locator("button", { hasText: /^Program$/ })).first();
+    await tab.waitFor({ timeout: 60_000 });
+    await tab.click();
+    mark("prog-open");
+  }
+  await done();
+  mark("replayed");
+  await pause(400);
+  await rects("rack", ".rack-col");
+  await rects("code", ".program code");
+  await rects("ctl", ".ctl");
+  await pause(9000);
+} else if (take === "v3-follow") {
+  await done();
+  mark("replayed");
+  await pause(1200);
+  await type("add a vignette I can control", "vignette");
+  const vig = page.locator(".knob", { hasText: /vignette/i }).first();
+  await vig.waitFor({ timeout: 60_000 });
+  mark("vig-ready");
+  await pause(600);
+  await vig.scrollIntoViewIfNeeded();
+  mark("vig-shown");
+  await pause(700);
+  await rects("rack", ".rack-col");
+  await rects("vig", ".knob");
+  await turn(vig.locator(".knob-dial"), 30, -80, 1300);
+  mark("vig-turned");
+  await cur.hide();
+  await pause(2500);
+} else if (take === "v3-remove") {
+  await openPhoto("street");
+  await start();
+  await pause(600);
+  await type("remove the tourists", "remove");
+  await settled();
+  mark("removed");
+  await rects("rack", ".rack-col");
+  await pause(1200);
+  // paint the people the word mask missed (left of the middle), then use the selection
+  await cur.click(page.locator(".mask-chip[data-brush]"), "paint");
+  await page.waitForSelector(".brush-canvas");
+  const r = await page.locator(".brush-canvas").boundingBox();
+  await page.mouse.move(r.x + r.width * 0.27, r.y + r.height * 0.66);
+  await page.mouse.down();
+  mark("brush");
+  for (let k = 0; k <= 24; k++) {
+    const x = r.x + r.width * (0.27 + 0.11 * (k / 24)), y = r.y + r.height * (0.64 + 0.04 * Math.sin(k));
+    await page.mouse.move(x, y);
+    await page.evaluate(([a, c]) => window.__curMove(a, c, 30), [x, y]);
+    await pause(30);
+  }
+  await page.mouse.up();
+  await pause(500);
+  await cur.click(page.locator(".brush-bar").getByText("Use selection"), "use");
+  mark("brushed-ask");
+  await page.waitForFunction(() => { const l = window.__darkroomGen.snapshot().layers[0]; return l.brushed && l.status === "done"; }, null, { timeout: 300_000 });
+  mark("brushed");
+  await rects("rack2", ".rack-col");
+  await pause(1500);
+  const photo = page.locator("canvas.photo");
+  const b = await photo.boundingBox();
+  const y = b.y + b.height * 0.5;
+  await cur.to(photo, 500, "photo");
+  await page.mouse.move(b.x + b.width * 0.04, y);
+  await page.mouse.down();
+  mark("wipe");
+  let x0 = b.x + b.width * 0.04;
+  for (const [to, steps] of [[0.97, 16], [0.3, 12]]) {
+    const x1 = b.x + b.width * to;
+    for (let i = 1; i <= steps; i++) {
+      const x = x0 + (x1 - x0) * (0.5 - 0.5 * Math.cos((Math.PI * i) / steps));
+      await page.mouse.move(x, y);
+      await page.evaluate(([a, c]) => window.__curMove(a, c, 16), [x, y]);
+      await pause(16);
+    }
+    x0 = x1;
+    await pause(300);
+  }
+  await page.mouse.up();
+  mark("wipe-end");
+  await cur.hide();
+  await pause(1400);
+} else if (take === "v3-sky") {
+  await openPhoto("street");
+  await start();
+  await pause(600);
+  await type("replace the sky with a sunset", "sky");
+  await settled();
+  mark("filled");
+  await rects("rack", ".rack-col");
+  await pause(1500);
+  await cur.click(page.locator("button", { hasText: /^Make 4/ }).first(), "make4");
+  mark("versions-ask");
+  await page.waitForFunction(() => { const l = window.__darkroomGen.snapshot().layers[0]; return l.variations?.length > 1 && l.variations.every((v) => !["waiting", "working"].includes(v.status)); }, null, { timeout: 300_000 });
+  mark("versions");
+  await rects("rack2", ".rack-col");
+  await cur.hide();
+  await pause(3500);
 }
 
 await stop();

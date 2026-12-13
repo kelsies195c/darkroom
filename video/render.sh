@@ -3,14 +3,15 @@
 #   ./render.sh                 # prep render mix frames
 #   STEPS="mix frames" ./render.sh
 #   FILM=v2 ./render.sh         # film v2: timeline-v2.json, composition story-v2 -> out/darkroom-demo-v2.mp4
+#   FILM=v3 RENDER_MEM=5G ./render.sh   # film v3: timeline-v3.json, story-v3 -> out/darkroom-demo-v3.mp4 (RENDER_MEM: the scope cap)
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 cd "$here"
 STEPS="${STEPS:-prep render mix frames}"
 LOCK="${RENDER_LOCK:?set RENDER_LOCK to the shared render lock file}"
-LIMIT=(flock "$LOCK" systemd-run --user --scope -q -p CPUQuota=200% -p MemoryMax=3G nice -n 19)
-if [[ "${FILM:-}" == v2 ]]; then
-  TLF=timeline-v2.json COMP=story-v2 SILENT=work/story-v2-silent.mp4 OUT=out/darkroom-demo-v2.mp4 TAG=-v2
+LIMIT=(flock "$LOCK" systemd-run --user --scope -q -p CPUQuota=200% -p MemoryMax=${RENDER_MEM:-3G} nice -n 19)
+if [[ -n "${FILM:-}" ]]; then
+  TLF=timeline-$FILM.json COMP=story-$FILM SILENT=work/story-$FILM-silent.mp4 OUT=out/darkroom-demo-$FILM.mp4 TAG=-$FILM
 else
   TLF=timeline.json COMP=story SILENT=work/story-silent.mp4 OUT=out/darkroom-demo.mp4 TAG=
 fi

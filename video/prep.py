@@ -12,10 +12,10 @@ import os
 import subprocess
 
 here = os.path.dirname(os.path.abspath(__file__))
-V2 = os.environ.get("FILM") == "v2"
-TL = json.load(open(os.path.join(here, "film", "src", "timeline-v2.json" if V2 else "timeline.json")))
+F = os.environ.get("FILM", "")  # v2, v3: timeline-<F>.json -> film/public/clips/<F>/
+TL = json.load(open(os.path.join(here, "film", "src", f"timeline-{F}.json" if F else "timeline.json")))
 src_dir = os.path.join(here, "takes")
-out_dir = os.path.join(here, "film", "public", "clips", *(["v2"] if V2 else []))
+out_dir = os.path.join(here, "film", "public", "clips", *([F] if F else []))
 os.makedirs(out_dir, exist_ok=True)
 LIMIT = ["systemd-run", "--user", "--scope", "-q", "-p", "CPUQuota=200%", "-p", "MemoryMax=3G", "nice", "-n", "19"]
 DPR = 2

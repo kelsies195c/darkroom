@@ -20,8 +20,8 @@ import sys
 
 picture, music, out, work = sys.argv[1:5]
 here = os.path.dirname(os.path.abspath(__file__))
-V2 = os.environ.get("FILM") == "v2"  # v2: timeline-v2.json and the vo/v2-*.wav lines
-TL = json.load(open(os.path.join(here, "film", "src", "timeline-v2.json" if V2 else "timeline.json")))
+F = os.environ.get("FILM", "")  # v2, v3: timeline-<F>.json and the vo/<F>-*.wav lines
+TL = json.load(open(os.path.join(here, "film", "src", f"timeline-{F}.json" if F else "timeline.json")))
 os.makedirs(work, exist_ok=True)
 DUR = TL["duration"]
 NICE = ["systemd-run", "--user", "--scope", "-q", "-p", "CPUQuota=200%", "-p", "MemoryMax=3G", "nice", "-n", "19"]
@@ -43,7 +43,7 @@ def lufs(path, extra=None):
 # 1. Voice lines.
 lines = []
 for key, at in TL["vo"].items():
-    src = os.path.join(here, "vo", f"{'v2-' if V2 else ''}{key}.wav")
+    src = os.path.join(here, "vo", f"{F + '-' if F else ''}{key}.wav")
     tmp = os.path.join(work, f"vo-{key}-a.wav")
     ff("-i", src, "-af", "silenceremove=start_periods=1:start_threshold=-45dB:stop_periods=-1:stop_duration=0.4"
        ":stop_threshold=-40dB:stop_silence=0.35,atempo=1.06", "-ar", "48000", "-ac", "1", tmp)
