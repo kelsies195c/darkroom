@@ -1004,7 +1004,23 @@ li:last-child > .frame:not([aria-current]) img {
   color: var(--ash);
   letter-spacing: 0;
 }
-.sec-body,
+/* Sections flow like a row of knobs: anything wide takes a full line, knobs/toggles/swatches share lines */
+.sec-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 10px;
+  justify-content: space-around;
+  align-items: flex-start;
+}
+.sec-body > * {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.sec-body > .knob,
+.sec-body > .wheel,
+.sec-body > .toggle {
+  flex: 0 1 auto;
+}
 .stack {
   display: grid;
   gap: 14px;
@@ -1242,7 +1258,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .curve-box {
   width: 100%;
   height: auto;
-  aspect-ratio: 240 / 150;
+  aspect-ratio: 240 / 128;
   background: #110e0d;
   border: 1px solid var(--edge);
   border-radius: 8px;
@@ -1565,6 +1581,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   .try-chip {
     flex: none;
   }
+  .try-l {
+    display: none;
+  }
   .rack-col {
     position: fixed;
     left: 0;
@@ -1625,4 +1644,37 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
     animation: none !important;
     transition: none !important;
   }
+}
+
+.parts {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.parts li {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--edge);
+  background: var(--wall-2);
+  font: 500 13px/1.2 var(--f-display);
+  letter-spacing: 0.02em;
+  color: var(--steel-2);
+}
+.parts-l {
+  margin: 22px 0 0 !important;
+  font-size: 12px !important;
+  color: var(--ash) !important;
+}
+
+/* a fader or other wide part inside a Row takes its own line */
+.row > .fader,
+.row > .curve,
+.row > .seg,
+.row > .swatch,
+.row > .ba,
+.row > .histo {
+  flex: 1 1 100%;
 }

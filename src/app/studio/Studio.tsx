@@ -140,8 +140,10 @@ export default function Studio() {
     const t0 = performance.now();
     const out = p.outputSize(opsRef.current);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const box = stage.getBoundingClientRect();
-    const scale = Math.min(box.width / out.w, box.height / out.h);
+    const cs = getComputedStyle(stage); // fit inside the content box, not over the padding
+    const bw = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const bh = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const scale = Math.min(bw / out.w, bh / out.h);
     const cssW = Math.max(1, Math.floor(out.w * scale));
     const cssH = Math.max(1, Math.floor(out.h * scale));
     if (fit.current.w !== cssW || fit.current.h !== cssH) {
@@ -226,7 +228,8 @@ export default function Studio() {
   const openSample = useCallback((s: Sample) => openPhoto(s.src, s.name, s.id), [openPhoto]);
 
   useEffect(() => {
-    void openSample(SAMPLES[0]);
+    // ?replay=<id> opens straight into a recorded look (used by the e2e run and the demo film)
+    if (!new URLSearchParams(location.search).get("replay")) void openSample(SAMPLES[0]);
   }, [openSample]);
 
   // drop + paste anywhere
@@ -383,9 +386,11 @@ export default function Studio() {
           const names = patchedStates(res.patch);
           const d = evaluateProgram(res.program).defaults;
           setLook((l) => (l ? { ...l, program: res.program, ms: res.ms, retried: res.retried, source: src === "fallback" ? l.source : src } : l));
-          setRestore({ ...startState, ...Object.fromEntries(names.map((n) => [n, d[n]])) });
+          const after = { ...startState, ...Object.fromEntries(names.map((n) => [n, d[n]])) };
+          setRestore(after);
           setSpot(new Set(names));
-          push(`“${q}”`, "follow");
+          // explicit snapshot: the store only catches up with `after` on the next render
+          push(`“${q}”`, "follow", { program: res.program, state: after, key });
           window.setTimeout(() => setSpot(new Set()), 2600);
         } else {
           setLook({ key, program: res.program, source: src, ms: res.ms, retried: res.retried, replayId: opts.replayId });
@@ -435,6 +440,28 @@ export default function Studio() {
     },
     [photo?.sample, openSample, run],
   );
+
+  // ?replay=<id>: open its photo first, play once the photo is in (run() needs the photo's context)
+  const replayParam = useRef<Replay | null | undefined>(undefined);
+  useEffect(() => {
+    if (replayParam.current === undefined) {
+      replayParam.current = replays.find((x) => x.id === new URLSearchParams(location.search).get("replay")) ?? null;
+      if (replayParam.current) void openSample(sampleById(replayParam.current.sample));
+    }
+    const r = replayParam.current;
+    if (r && photo?.sample === r.sample) {
+      replayParam.current = null;
+      void playReplay(r);
+    }
+  }, [photo?.sample, playReplay, openSample]);
+
+  // a follow-up chip under a recorded look plays the recorded follow-up; typed text goes to the model
+  const followChip = (text: string) => {
+    const rp = lookRef.current?.replayId ? replays.find((r) => r.id === lookRef.current!.replayId) : null;
+    const f = rp?.follow?.find((x) => norm(x.prompt) === norm(text));
+    if (f) return void run(text, { replay: f, replayId: rp!.id });
+    submit(text);
+  };
 
   const submit = (text: string) => {
     const rp = lookRef.current?.replayId ? replays.find((r) => r.id === lookRef.current!.replayId) : null;
@@ -881,7 +908,7 @@ export default function Studio() {
           {followChips.length > 0 && look?.program && !streaming && !busy && (
             <div className="follow-chips">
               {followChips.map((f) => (
-                <button key={f} type="button" className="follow-chip" onClick={() => submit(f)}>
+                <button key={f} type="button" className="follow-chip" onClick={() => followChip(f)}>
                   {f}
                 </button>
               ))}
@@ -898,7 +925,7 @@ export default function Studio() {
               ref={promptRef}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder={look?.program ? "Adjust it: “less grain, warmer”" : "Ask for a look: “cinematic and moody, teal shadows”"}
+              placeholder={look?.program ? `Adjust it: “${followChips[0] ?? "a little warmer"}”` : "Ask for a look: “cinematic and moody, teal shadows”"}
               aria-label={look?.program ? "Adjust the look" : "Ask for a look"}
               maxLength={300}
               disabled={!photo}
@@ -970,6 +997,12 @@ export default function Studio() {
               <h2>Ask for a look. Get the controls for it.</h2>
               <p>Describe a look in plain words. The photo changes first, then a rack of controls built for that look slides in. Every knob is live: turning it re-renders the photo without asking the model again.</p>
               <p className="muted">Only a text summary of the photo goes to the model: brightness, contrast, colour cast and dominant colours. The pixels stay here.</p>
+              <p className="parts-l">Every rack is composed from the same small parts:</p>
+              <ul className="parts">
+                {["Knob", "Fader", "Tone curve", "Colour wheel", "Swatches", "Toggle", "Segmented", "Before / after", "Histogram"].map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
             </div>
           )}
         </div>

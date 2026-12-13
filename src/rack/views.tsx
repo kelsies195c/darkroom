@@ -30,27 +30,38 @@ function useCtl(target: string | null) {
 }
 
 /** A value that sweeps from `from` to `to` once on mount (knobs sweeping to their starting values). */
-function useSweep(to: number, from: number, enabled: boolean) {
+const spring = (k: number) => (k >= 1 ? 1 : 1 - Math.exp(-6 * k) * Math.cos(k * 7.5)); // overshoots a touch, settles
+
+/** The shown value of a control: sweeps from `from` on mount when `enabled`, and glides to a new value set from
+ *  outside (a follow-up edit) while `glide` is on. Only the needle moves; the photo already has the new value. */
+function useSweep(to: number, from: number, enabled: boolean, glide = false) {
   const [shown, setShown] = useState(enabled ? from : to);
-  const done = useRef(!enabled);
-  useEffect(() => {
-    if (done.current) return;
-    let raf = 0;
+  const anim = useRef<{ raf: number; active: boolean }>({ raf: 0, active: enabled });
+  const last = useRef(enabled ? from : to);
+  const run = (a: number, b: number, dur: number) => {
+    cancelAnimationFrame(anim.current.raf);
+    anim.current.active = true;
     const t0 = performance.now();
-    const dur = 900;
     const tick = (t: number) => {
       const k = Math.min(1, (t - t0) / dur);
-      // a soft spring: overshoots a touch, settles
-      const e = 1 - Math.exp(-6 * k) * Math.cos(k * 7.5);
-      setShown(from + (to - from) * (k >= 1 ? 1 : e));
-      if (k < 1) raf = requestAnimationFrame(tick);
-      else done.current = true;
+      last.current = a + (b - a) * spring(k);
+      setShown(last.current);
+      if (k < 1) anim.current.raf = requestAnimationFrame(tick);
+      else anim.current.active = false;
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    anim.current.raf = requestAnimationFrame(tick);
+  };
+  useEffect(() => {
+    if (enabled) run(from, to, 900);
+    return () => cancelAnimationFrame(anim.current.raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return done.current ? to : shown;
+  useEffect(() => {
+    if (glide && !anim.current.active && Math.abs(last.current - to) > 1e-9) run(last.current, to, 700);
+    else if (!anim.current.active) last.current = to;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [to]);
+  return anim.current.active ? shown : to;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -126,7 +137,7 @@ export function KnobView({ props }: R) {
   const step = num(props.step, (max - min) / 100) || (max - min) / 100;
   const val = clamp(num(field.value, min), min, max);
   const origin = min < 0 && max > 0 ? 0 : min;
-  const shown = useSweep(val, origin, sweep);
+  const shown = useSweep(val, origin, sweep, spot && !host.reducedMotion);
   const size = KNOB_SIZE[(props.size as keyof typeof KNOB_SIZE) ?? "md"] ?? KNOB_SIZE.md;
   const [drag, setDrag] = useState(false);
   const start = useRef<{ x: number; y: number; v: number } | null>(null);
@@ -233,7 +244,7 @@ export function SliderView({ props }: R) {
   const step = num(props.step, (max - min) / 200) || (max - min) / 200;
   const val = clamp(num(field.value, min), min, max);
   const origin = min < 0 && max > 0 ? 0 : min;
-  const shown = useSweep(val, origin, sweep);
+  const shown = useSweep(val, origin, sweep, spot && !host.reducedMotion);
   const label = String(props.label ?? "");
   const text = fmt(val, step, min, props.unit);
   const pct = (v: number) => ((v - min) / (max - min)) * 100;
@@ -417,7 +428,7 @@ export function ColorWheelView({ props }: R) {
   const h = num(v.h, 0);
   const s = clamp(num(v.s, 0), 0, 1);
   const l = clamp(num(v.l, 0), -1, 1);
-  const shownS = useSweep(s, 0, sweep);
+  const shownS = useSweep(s, 0, sweep, spot && !host.reducedMotion);
   const disc = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
   const label = String(props.label ?? "");
