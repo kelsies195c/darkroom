@@ -174,11 +174,17 @@ async function replay(page, id, fresh = false) {
 
   // ---- 390 px
   await page.setViewportSize({ width: 390, height: 844 });
-  await replay(page, endpoint.local ? "street-tourists" : "lake-sunset");
-  await shot(page, { path: path.join(OUT, `${endpoint.local ? "removal" : "fill-recorded"}-390.png`) });
-  await page.evaluate(() => document.querySelector(".mask-picker, .gen-card")?.scrollIntoView({ block: "center" }));
-  await page.waitForTimeout(400);
-  await shot(page, { path: path.join(OUT, `${endpoint.local ? "removal" : "fill-recorded"}-390-rack.png`) });
+  for (const [id, name] of [["street-tourists", "removal"], ["lake-sunset", endpoint.local ? "fill-local" : "fill-recorded"]]) {
+    await replay(page, id);
+    if (name === "removal") {
+      await page.waitForFunction(() => window.__darkroomGen.snapshot().layers[0]?.chips.length > 0, null, { timeout: 60000 }).catch(() => {});
+      ok("390: the removal's area chips are there (from the cache too)", (await layers(page))[0].chips > 0);
+    }
+    await shot(page, { path: path.join(OUT, `${name}-390.png`) });
+    await page.evaluate(() => document.querySelector(".mask-picker, .gen-card")?.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(400);
+    await shot(page, { path: path.join(OUT, `${name}-390-rack.png`) });
+  }
 
   fs.writeFileSync(path.join(OUT, `e2e-gen-${endpoint.local ? "local" : "hosted"}.json`), `${JSON.stringify(report, null, 2)}\n`);
   const failed = Object.entries(report.checks).filter(([, v]) => !v.pass);

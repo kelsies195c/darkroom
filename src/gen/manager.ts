@@ -355,6 +355,11 @@ export class GenManager {
       this.results.set(key, done);
       this.patch(spec.i, { status: "done", progress: null, source: done.source, ms: done.ms || Math.round(performance.now() - t0), thumb: await thumbOf(base, done) });
       this.compose();
+      // a result from the cache on a fresh page has no scan yet: find the areas afterwards, so the chips are there
+      if (!scanned && done.source !== "recorded" && !this.brushes.has(spec.i) && parseMask(spec.mask).word !== "all")
+        void this.resolveMask(spec, base)
+          .then(() => gen === this.gen && this.patch(spec.i, { progress: null }))
+          .catch(() => {});
     } catch (e) {
       if (gen !== this.gen) return;
       this.patch(spec.i, { status: "error", progress: null, error: e instanceof Error ? e.message : "The edit failed." });

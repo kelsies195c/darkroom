@@ -1,0 +1,165 @@
+{
+  "url": "http://localhost:3230",
+  "mode": "no endpoint (hosted demo)",
+  "checks": {
+    "street-tourists: removal ran on the device": {
+      "pass": true,
+      "detail": [
+        {
+          "kind": "remove",
+          "mask": "person",
+          "status": "done",
+          "source": "device",
+          "ms": 4454,
+          "chips": 4,
+          "error": null
+        }
+      ]
+    },
+    "street-tourists: the rack says so": {
+      "pass": true
+    },
+    "word mask \"person\" found areas": {
+      "pass": true,
+      "detail": {
+        "chips": 4
+      }
+    },
+    "night-crowd: removal ran on the device": {
+      "pass": true,
+      "detail": [
+        {
+          "kind": "remove",
+          "mask": "person",
+          "status": "done",
+          "source": "device",
+          "ms": 3415,
+          "chips": 2,
+          "error": null
+        }
+      ]
+    },
+    "night-crowd: the rack says so": {
+      "pass": true
+    },
+    "typed removal (live model) ran on the device": {
+      "pass": true,
+      "detail": [
+        {
+          "kind": "remove",
+          "mask": "chair",
+          "status": "done",
+          "source": "device",
+          "ms": 3826,
+          "chips": 4,
+          "error": null
+        }
+      ]
+    },
+    "undo to the original drops the layer": {
+      "pass": true
+    },
+    "redo brings it back from the cache": {
+      "pass": true,
+      "detail": [
+        {
+          "kind": "remove",
+          "mask": "person",
+          "status": "done",
+          "source": "device",
+          "ms": 4454,
+          "chips": 4,
+          "error": null
+        }
+      ]
+    },
+    "a painted selection is removed on the device": {
+      "pass": true
+    },
+    "export with a removal is full resolution": {
+      "pass": true,
+      "detail": {
+        "dims": [
+          2000,
+          1228
+        ]
+      }
+    },
+    "lake-sunset: recorded fill replayed": {
+      "pass": true,
+      "detail": [
+        {
+          "kind": "fill",
+          "mask": "sky",
+          "status": "done",
+          "source": "recorded",
+          "ms": 5257,
+          "chips": 0,
+          "error": null
+        }
+      ]
+    },
+    "lake-sunset: labelled as recorded": {
+      "pass": true
+    },
+    "word mask \"sky\" is a region": {
+      "pass": true
+    },
+    "four recorded versions": {
+      "pass": true,
+      "detail": [
+        "done",
+        "done",
+        "done",
+        "done"
+      ]
+    },
+    "dog-snow: recorded fill replayed": {
+      "pass": true,
+      "detail": [
+        {
+          "kind": "fill",
+          "mask": "not dog",
+          "status": "done",
+          "source": "recorded",
+          "ms": 8236,
+          "chips": 0,
+          "error": null
+        }
+      ]
+    },
+    "dog-snow: labelled as recorded": {
+      "pass": true
+    },
+    "typed fill without a GPU gets the run-it-locally message": {
+      "pass": true,
+      "detail": [
+        {
+          "kind": "fill",
+          "mask": "sky",
+          "status": "needs-endpoint",
+          "source": null,
+          "ms": 0,
+          "chips": 1,
+          "error": "Generative fill runs on a local GPU, and none is connected here. Run it locally to fill your own photos: scripts/gen-local.sh, then start Darkroom with DARKROOM_GEN_URL set. Removal and looks work here."
+        }
+      ]
+    },
+    "and no fill was faked": {
+      "pass": true
+    },
+    "390: the removal's area chips are there (from the cache too)": {
+      "pass": true
+    }
+  },
+  "timings": {
+    "street-tourists": {
+      "total": 22395,
+      "removal": 4454
+    },
+    "night-crowd": {
+      "total": 17550,
+      "removal": 3415
+    }
+  }
+}

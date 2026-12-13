@@ -1,0 +1,162 @@
+{
+  "url": "http://localhost:3230",
+  "mode": "local GPU endpoint",
+  "checks": {
+    "street-tourists: removal ran on the device": {
+      "pass": true,
+      "detail": [
+        {
+          "kind": "remove",
+          "mask": "person",
+          "status": "done",
+          "source": "device",
+          "ms": 2644,
+          "chips": 4,
+          "error": null
+        }
+      ]
+    },
+    "street-tourists: the rack says so": {
+      "pass": true
+    },
+    "word mask \"person\" found areas": {
+      "pass": true,
+      "detail": {
+        "chips": 4
+      }
+    },
+    "night-crowd: removal ran on the device": {
+      "pass": true,
+      "detail": [
+        {
+          "kind": "remove",
+          "mask": "person",
+          "status": "done",
+          "source": "device",
+          "ms": 3187,
+          "chips": 2,
+          "error": null
+        }
+      ]
+    },
+    "night-crowd: the rack says so": {
+      "pass": true
+    },
+    "typed removal (live model) ran on the device": {
+      "pass": true,
+      "detail": [
+        {
+          "kind": "remove",
+          "mask": "chair",
+          "status": "done",
+          "source": "device",
+          "ms": 3818,
+          "chips": 4,
+          "error": null
+        }
+      ]
+    },
+    "undo to the original drops the layer": {
+      "pass": true
+    },
+    "redo brings it back from the cache": {
+      "pass": true,
+      "detail": [
+        {
+          "kind": "remove",
+          "mask": "person",
+          "status": "done",
+          "source": "device",
+          "ms": 2644,
+          "chips": 0,
+          "error": null
+        }
+      ]
+    },
+    "a painted selection is removed on the device": {
+      "pass": true
+    },
+    "export with a removal is full resolution": {
+      "pass": true,
+      "detail": {
+        "dims": [
+          2000,
+          1228
+        ]
+      }
+    },
+    "lake-sunset: fill made on the local GPU": {
+      "pass": true,
+      "detail": [
+        {
+          "kind": "fill",
+          "mask": "sky",
+          "status": "done",
+          "source": "local",
+          "ms": 10188,
+          "chips": 1,
+          "error": null
+        }
+      ]
+    },
+    "lake-sunset: labelled as local": {
+      "pass": true
+    },
+    "harbour-storm: fill made on the local GPU": {
+      "pass": true,
+      "detail": [
+        {
+          "kind": "fill",
+          "mask": "sky",
+          "status": "done",
+          "source": "local",
+          "ms": 5287,
+          "chips": 1,
+          "error": null
+        }
+      ]
+    },
+    "harbour-storm: labelled as local": {
+      "pass": true
+    },
+    "udon-wood: fill made on the local GPU": {
+      "pass": true,
+      "detail": [
+        {
+          "kind": "fill",
+          "mask": "tablecloth",
+          "status": "done",
+          "source": "local",
+          "ms": 6465,
+          "chips": 1,
+          "error": null
+        }
+      ]
+    },
+    "udon-wood: labelled as local": {
+      "pass": true
+    }
+  },
+  "timings": {
+    "street-tourists": {
+      "total": 14671,
+      "removal": 2644
+    },
+    "night-crowd": {
+      "total": 13654,
+      "removal": 3187
+    },
+    "lake-sunset": {
+      "total": 17365,
+      "fill": 10188
+    },
+    "harbour-storm": {
+      "total": 12951,
+      "fill": 5287
+    },
+    "udon-wood": {
+      "total": 13960,
+      "fill": 6465
+    }
+  }
+}

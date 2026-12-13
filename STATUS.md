@@ -112,8 +112,9 @@ setup: [`docs/GENERATIVE.md`](docs/GENERATIVE.md). Decisions: `NOTES.md`. Judge 
   - replay loading: every recorded fill is on disk, and every fill a recorded look asks for has its recording and 4
     versions.
 - `node scripts/e2e-gen.cjs`, production build, one muted headless Chromium:
-  - **no endpoint (hosted mode): 18/18 pass.**
-  - **local endpoint: 15/15 pass.** This run predates the painted-selection check, which the hosted run includes.
+  - **no endpoint (hosted mode): 19/19 pass.**
+  - **local endpoint, sd-server running: 16/16 pass.** This run predates the 390 px chips check, which the hosted run
+    includes.
   - Results: `docs/shots/gen/e2e-gen-{hosted,local}.json`.
 - `node scripts/e2e.cjs` (the look checks) still passes on this branch.
 
@@ -122,7 +123,8 @@ setup: [`docs/GENERATIVE.md`](docs/GENERATIVE.md). Decisions: `NOTES.md`. Judge 
 - **Browser removal:** 2.8–3.4 s on the sample photos and 3.6–5.0 s for "remove the chairs".
   - Headless Chromium, WebAssembly threads, no GPU.
   - The first run also downloads 28 MB (MI-GAN) + 139 MB (CLIPSeg) once; after that they come from the Cache API.
-- **Local fill on an RTX 4060 8 GB:** 5.2–6.1 s per fill in the app.
+- **Local fill on an RTX 4060 8 GB:** 5.3–6.5 s per fill in the app. The first fill after the server starts takes
+  10–17 s.
   - The server alone takes about 3 s at 512 px and 11.5 s at 1024 px.
   - The first request after the server starts takes about 12.5 s.
   - VRAM about 5 GB idle, 7.1 GB at 1024 px.
@@ -151,6 +153,28 @@ NEXT_PUBLIC_DARKROOM_MODEL_BASE=http://127.0.0.1:7870 npm run dev
 PLAYWRIGHT_MODULE=<path> DARKROOM_URL=<url> node scripts/e2e-gen.cjs
 PLAYWRIGHT_MODULE=<path> DARKROOM_URL=<url> node scripts/record-fills.cjs   # server with DARKROOM_GEN_URL
 ```
+
+**Film v2**
+
+- **File:** `video/out/darkroom-demo-v2.mp4` (not in git). 64.4 s, 1920×1080, 30 fps, -16.0 LUFS, peak -1.3 dBFS.
+- **Beats:**
+  - live indoor fix;
+  - recorded 90s look with a Grain drag (0 calls);
+  - the program;
+  - the follow-up;
+  - "Then change what is in the photo.";
+  - live "remove the tourists" ("On your device · 0 uploads");
+  - live "replace the sky with a sunset, then a warm film look", filled on the local GPU (note "Generative fill: FLUX.2
+    klein, local GPU", the wait cut and said so);
+  - undo through the drying line;
+  - save look + batch;
+  - end card.
+- **Beat list and the measured fill time:** `video/FILM.md`. Stills: `video/out/stills/v2-*.jpg`. v1 is untouched.
+- **Rebuild:** `FILM=v2 RENDER_LOCK=<lock> ./render.sh`.
+- **Known in the film:**
+  - the removal rack's title is "Quiet Landscape". The model was misled by the context's word "landscape"; the context
+    now says "horizontal frame", and the recorded reply was redone.
+  - The end card's URL is the placeholder.
 
 **What you need to do**
 
