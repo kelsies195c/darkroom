@@ -161,7 +161,7 @@ PLAYWRIGHT_MODULE=<path> DARKROOM_URL=<url> node scripts/record-fills.cjs   # se
 
 **Film v3 (current)**
 
-- **File:** `video/out/darkroom-demo-v3.mp4` (not in git). 62.0 s, 1920×1080, 30 fps, -16.0 LUFS, peak -1.5 dBFS.
+- **File:** `video/out/darkroom-demo-v3.mp4` (not in git). 61.9 s, 1920×1080, 30 fps, -16.0 LUFS, peak -1.5 dBFS.
 - **Why:** v2 read like an ordinary AI photo editor. v3 opens on the model writing the interface.
 - **Beats:**
   - hook: cold open on the brightened photo, close up, then the ask ("Ask for a look. Get the controls for it.");

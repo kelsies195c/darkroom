@@ -455,7 +455,7 @@ export const StoryV3: React.FC = () => {
 	return (
 		<AbsoluteFill style={{background: C.paper}}>
 			<Backdrop />
-			{between(f, 0, end('hook')) ? <Card name="hook" enter={0} exit={end('hook')} keys={[{at: 0, r: [40, 40, 960, 640], k: 1.25}, {at: 0.85, dur: 0.7, r: APP, k: 1.08}, {at: ft('hook', 6.3), dur: 1.0, r: [0, 56, 1440, 730], k: 1.15}]} /> : null}
+			{between(f, 0, end('hook')) ? <Card name="hook" enter={0} exit={end('hook')} keys={[{at: 0, r: [40, 40, 960, 640], k: 1.25}, {at: 0.75, dur: 0.7, r: APP, k: 1.08}, {at: ft('hook', 5.9), dur: 1.0, r: [0, 56, 1440, 730], k: 1.15}]} /> : null}
 			<Sentence span={TL.card1} lines={['The model writes', 'the *interface.']} />
 
 			<Card name="prog" enter={at('prog')} exit={end('prog')} cx={700} cy={590} keys={[{at: 0, r: RACK, k: SK}]} push={0}
@@ -475,7 +475,7 @@ export const StoryV3: React.FC = () => {
 
 			<Card name="follow" enter={at('follow')} exit={end('follow')} keys={[{at: 0, r: APP, k: 1.08}, {at: ft('follow', 8.4), dur: 1.0, r: [380, 52, 1060, 848], k: 1.06}]}
 				rings={[{at: vigShown + 0.2, until: end('follow') - 0.2, rect: [1200, 681, 90, 126], label: 'New control', dim: 0.25}]} />
-			<Card name="batch" enter={at('batch')} exit={end('batch')} keys={[{at: 0, r: APP, k: 1.08}, {at: ft('batch', 42.86) - 0.3, dur: 1.0, r: [270, 270, 900, 360], k: 1.75}]} />
+			<Card name="batch" enter={at('batch')} exit={end('batch')} keys={[{at: 0, r: APP, k: 1.08}, {at: ft('batch', 44.4), dur: 1.0, r: [270, 270, 900, 360], k: 1.75}]} />
 			<End />
 
 			<Caption text="Ask for a look. Get the *controls for it." a={0.3} b={end('hook') - 0.1} />

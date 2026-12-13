@@ -2,13 +2,13 @@
 
 ## Film v3: OpenUI first
 
-`video/out/darkroom-demo-v3.mp4`: 62.0 s, 1920×1080, 30 fps, H.264 + AAC, voice Kokoro af_heart (`vo/lines-v3.json`), the same CC0 music bed. v1 and v2 are untouched.
+`video/out/darkroom-demo-v3.mp4`: 61.9 s, 1920×1080, 30 fps, H.264 + AAC, voice Kokoro af_heart (`vo/lines-v3.json`), the same CC0 music bed. v1 and v2 are untouched.
 
 v2 read like an ordinary AI photo editor: the rack appeared already built and removal and fill took the second half. v3 puts the model writing the interface first. Every product shot is a real screen recording (`takes-v2.mjs`: v2-hook, v2-film, v3-prog, v3-ctl, v3-remove, v3-sky, v3-follow), served from this branch with `DARKROOM_GEN_URL` pointing at a local stable-diffusion.cpp server. Nothing is sped up; cuts only skip model waits, GPU waits and idle time, and the source note says so. The MODEL CALLS counter comes from the recorder's ledger of POSTs to `/api/look`; image-model requests are never counted.
 
 | Time | Beat | On screen | Source | Voice |
 |---|---|---|---|---|
-| 0.0–5.3 s | hook | Cold open on the finished look, close on the photo: the indoor sample already brightened. Then the dark original, "fix this dark, orange indoor shot" typed, and the rack streams in. Caption "Ask for a look. Get the controls for it." Counter 0 → 1. | v2-hook, live model, wait cut; the first second is the take's own result. The take predates the removal of the problem pins, so "Too dark" and "Orange cast" pins show on the photo | (1.1 s) Ask for a look, in plain words. |
+| 0.0–5.3 s | hook | Cold open on the finished look, close on the photo: the indoor sample already brightened. Then the dark original with Roll's greeting and the "From the film" list, "fix this dark, orange indoor shot" typed, the rack streams in and the photo develops (the develop flash is cut). Caption "Ask for a look. Get the controls for it." Counter 0 → 1. | v2-hook, live model, wait cut; the first second is the take's own result; re-taken after the problem pins were removed | (1.1 s) Ask for a look, in plain words. |
 | 5.3–7.5 s | card | "The model writes the interface." |  | (5.45 s) The model writes the interface, in Open U I Lang. |
 | 7.5–19.5 s | split | Left: the Program tab, the OpenUI Lang of the 90s film look streaming in line by line. Right: the Controls tab, the same reply building the rack at the same moment. Then three pairs ringed together: the `tone = Section(... Curve(...))` line and the Film curve, `$exposure = -0.5` and the Exposure slider, the `color = Section(... Slider("Temperature" ...))` line and the Temperature slider. | v3-prog + v3-ctl: one recorded reply replayed at its real timing, two takes lined up on the replay's end | (10.5 s) Each line becomes a control as it streams in. A curve, a slider, a knob. |
 | 19.5–21.5 s | card | "Same photo. Three asks, three tools." |  | (19.65 s) Same photo. Three asks. Three different tools. |
@@ -17,8 +17,8 @@ v2 read like an ordinary AI photo editor: the rack appeared already built and re
 | 33.5–41.6 s | ask 3 | "replace the sky with a sunset": the sunset lands on the photo, then a push in on the sky chip, the Generative fill card with Reroll and Make 4 versions, and the four versions. Counter 1. | v3-sky, live model, FLUX.2 klein on a local GPU, waits cut | (34.1 s) A new sky gets versions, painted on your own G P U. |
 | 41.6–43.4 s | trio | The three takes side by side, each photo with the top of its rack. Caption "Every request writes its own tool". | the last seconds of the three takes |  |
 | 43.4–52.0 s | follow | Under the 90s film rack, "add a vignette I can control" is typed; the model adds `$vignette`, the vignette op and a Vignette knob to the Fade section; the rack scrolls to it, the app rings it as new, and it is turned. Counter 0 → 1. | v3-follow, live model, real speed, no cuts | (43.8 s) Ask for a control, and the model adds it to the rack. |
-| 52.0–57.0 s | batch | Save look; Batch… renders 4 other samples with it. Counter 0. | v2-film | (52.3 s) Save the look, and batch it. Zero model calls. |
-| 57.0–62.0 s | end | Darkroom, "Ask for a look. Get the controls for it.", "Built with OpenUI · The model writes the interface", master.d1irw2e58xkecg.amplifyapp.com above github.com/kelsies195c/darkroom. |  | (57.5 s) Darkroom. Built with Open U I. |
+| 52.0–56.9 s | batch | Save look; Batch… renders 4 other samples with it, shown once all four thumbnails are in. Counter 0. | v2-film | (52.3 s) Save the look, and batch it. Zero model calls. |
+| 56.9–61.9 s | end | Darkroom, "Ask for a look. Get the controls for it.", "Built with OpenUI · The model writes the interface", master.d1irw2e58xkecg.amplifyapp.com above github.com/kelsies195c/darkroom. |  | (57.4 s) Darkroom. Built with Open U I. |
 
 The asks are shown one at a time at full app size, so each rack is readable at 1080p, then side by side for a moment; the earlier cut (three thumbnails for the whole beat) is kept locally as `darkroom-demo-v3-prev.mp4`.
 

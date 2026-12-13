@@ -13,7 +13,7 @@ path = os.path.join(here, "film", "src", "timeline-v3.json")
 APP = [0, 52, 1440, 848]
 RACK = [1048, 52, 392, 848]
 beats = {
-    "hook": {"take": "v2-hook", "segs": [[10.3, 11.3, 1], [3.6, 4.8, 1], [6.1, 9.2, 1]], "crop": APP, "px": 1.4},
+    "hook": {"take": "v2-hook", "segs": [[8.7, 9.6, 1], [3.1, 4.4, 1], [5.5, 7.6, 1], [8.3, 9.3, 1]], "crop": APP, "px": 1.4},
     # the same recorded reply, Program tab and Controls tab: the replay ends 1.1 s later in v3-ctl
     "prog": {"take": "v3-prog", "segs": [[0.3, 12.3, 1]], "crop": RACK, "px": 1.2},
     "ctl": {"take": "v3-ctl", "segs": [[1.4, 13.4, 1]], "crop": RACK, "px": 1.2, "with": "prog"},
@@ -25,7 +25,7 @@ beats = {
     "trm": {"take": "v3-remove", "segs": [[63.4, 65.2, 1]], "crop": APP, "px": 1.0, "with": "t90"},
     "tsky": {"take": "v3-sky", "segs": [[88.6, 90.4, 1]], "crop": APP, "px": 1.0, "with": "t90"},
     "follow": {"take": "v3-follow", "segs": [[5.9, 14.5, 1]], "crop": APP, "px": 1.4},
-    "batch": {"take": "v2-film", "segs": [[37.1, 38.6, 1], [41.9, 45.4, 1]], "crop": APP, "px": 1.4},
+    "batch": {"take": "v2-film", "segs": [[36.6, 38.6, 1], [44.3, 47.2, 1]], "crop": APP, "px": 1.4},
 }
 CARD1, CARD2, END = 2.2, 2.0, 5.0
 dur = lambda b: sum((e - a) / r for a, e, r in beats[b]["segs"])
