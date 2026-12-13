@@ -45,15 +45,15 @@ async function settle(page) {
       if (look === LOOKS[0]) {
         await page.goto(URL, { waitUntil: "networkidle" });
         await page.waitForTimeout(800);
-        await page.screenshot({ path: path.join(OUT, `start-${w}.png`) });
+        await page.screenshot({ path: path.join(OUT, `start-${w}.jpg`), type: "jpeg", quality: 82 });
       }
       await page.goto(`${URL}/?replay=${look.id}`, { waitUntil: "networkidle" });
       const t0 = Date.now();
       const total = look.chunks[look.chunks.length - 1][0];
       await page.waitForTimeout(Math.max(300, total * 0.55));
-      await page.screenshot({ path: path.join(OUT, `${tag}-mid.png`) });
+      await page.screenshot({ path: path.join(OUT, `${tag}-mid.jpg`), type: "jpeg", quality: 82 });
       await settle(page);
-      await page.screenshot({ path: path.join(OUT, `${tag}-done.png`) });
+      await page.screenshot({ path: path.join(OUT, `${tag}-done.jpg`), type: "jpeg", quality: 82 });
       const parts = await page.$$eval(".rack .ctl", (els) => [...new Set(els.map((e) => e.className.split(" ")[0]))]);
       const title = await page.textContent(".rack-title");
       report.replays.push({ id: look.id, width: w, title, ms: Date.now() - t0, parts, modelCalls: await calls(page) });
@@ -105,7 +105,7 @@ async function settle(page) {
     return { frames: f.length, rafMedian: pct(f, 0.5), rafP95: pct(f, 0.95), renders: r.length, renderMedian: pct(r, 0.5), renderP95: pct(r, 0.95) };
   });
   await page.mouse.up();
-  await page.screenshot({ path: path.join(OUT, "drag-1440.png") });
+  await page.screenshot({ path: path.join(OUT, "drag-1440.jpg"), type: "jpeg", quality: 82 });
   report.frame = { ...ft, note: "headless Chromium with SwiftShader (CPU WebGL); a real GPU is much faster" };
   const valueAfter = await knob.getAttribute("aria-valuenow");
   ok("dragging a knob changes its value", valueAfter !== valueBefore, { label, valueBefore, valueAfter });
@@ -124,7 +124,7 @@ async function settle(page) {
     const knobsBefore = await page.$$eval(".knob-dial, .fader input", (els) => els.map((e) => e.getAttribute("aria-valuenow") ?? e.value));
     await page.locator(".follow-chip", { hasText: follow.prompt }).click();
     await page.waitForTimeout(600);
-    await page.screenshot({ path: path.join(OUT, "followup-spotlight-1440.png") });
+    await page.screenshot({ path: path.join(OUT, "followup-spotlight-1440.jpg"), type: "jpeg", quality: 82 });
     await settle(page);
     const knobsAfter = await page.$$eval(".knob-dial, .fader input", (els) => els.map((e) => e.getAttribute("aria-valuenow") ?? e.value));
     const changed = knobsAfter.filter((v, i) => v !== knobsBefore[i]).length;
@@ -145,13 +145,13 @@ async function settle(page) {
   // before/after: hold backslash
   await page.keyboard.down("\\");
   await page.waitForTimeout(250);
-  await page.screenshot({ path: path.join(OUT, "before-hold-1440.png") });
+  await page.screenshot({ path: path.join(OUT, "before-hold-1440.jpg"), type: "jpeg", quality: 82 });
   await page.keyboard.up("\\");
 
   // program view
   await page.click("text=Program");
   await page.waitForTimeout(300);
-  await page.screenshot({ path: path.join(OUT, "program-1440.png") });
+  await page.screenshot({ path: path.join(OUT, "program-1440.jpg"), type: "jpeg", quality: 82 });
   ok("program view shows $state bindings", (await page.locator(".program code[data-state]").count()) > 2);
   await page.click("text=Controls");
 
@@ -162,12 +162,12 @@ async function settle(page) {
   await pickSample(page, "travel");
   await page.click(".look-apply");
   await page.waitForTimeout(1800);
-  await page.screenshot({ path: path.join(OUT, "preset-applied-1440.png") });
+  await page.screenshot({ path: path.join(OUT, "preset-applied-1440.jpg"), type: "jpeg", quality: 82 });
   ok("applying a saved look makes 0 model calls", (await calls(page)) === callsBeforeLooks);
   await page.click(".look-card >> text=Batch…");
   await page.waitForFunction(() => document.querySelectorAll(".batch-img").length >= 4, null, { timeout: 60000 });
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: path.join(OUT, "batch-1440.png") });
+  await page.screenshot({ path: path.join(OUT, "batch-1440.jpg"), type: "jpeg", quality: 82 });
   const [zipDl] = await Promise.all([page.waitForEvent("download", { timeout: 120000 }), page.click(".batch >> text=/Download \\d+ full-size/")]);
   const zipPath = path.join(OUT, "..", "..", "local", "batch.zip");
   fs.mkdirSync(path.dirname(zipPath), { recursive: true });
@@ -209,9 +209,9 @@ async function settle(page) {
       await p.keyboard.press("Enter");
       await p.waitForSelector(".rack-title", { timeout: 60000 });
       await p.waitForTimeout(700);
-      await p.screenshot({ path: path.join(OUT, `live-${sample}-mid.png`) });
+      await p.screenshot({ path: path.join(OUT, `live-${sample}-mid.jpg`), type: "jpeg", quality: 82 });
       await settle(p);
-      await p.screenshot({ path: path.join(OUT, `live-${sample}-done.png`) });
+      await p.screenshot({ path: path.join(OUT, `live-${sample}-done.jpg`), type: "jpeg", quality: 82 });
       const parts = await p.$$eval(".rack .ctl", (els) => [...new Set(els.map((e) => e.className.split(" ")[0]))]);
       report.live.push({ sample, prompt, title: await p.textContent(".rack-title"), ms: Date.now() - t0, source: await p.textContent(".rack-source"), parts, modelCalls: await calls(p) });
       await p.close();

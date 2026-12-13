@@ -1,0 +1,416 @@
+{
+  "url": "http://localhost:3210",
+  "replays": [
+    {
+      "id": "indoor-fix",
+      "width": 1440,
+      "title": "Indoor Fix",
+      "ms": 3250,
+      "parts": [
+        "ba",
+        "fader",
+        "knob",
+        "sec"
+      ],
+      "modelCalls": 0
+    },
+    {
+      "id": "street-90s",
+      "width": 1440,
+      "title": "90s Film",
+      "ms": 3322,
+      "parts": [
+        "curve",
+        "fader",
+        "knob",
+        "sec",
+        "swatch"
+      ],
+      "modelCalls": 0
+    },
+    {
+      "id": "lake-teal",
+      "width": 1440,
+      "title": "Teal Mood",
+      "ms": 3571,
+      "parts": [
+        "ba",
+        "fader",
+        "knob",
+        "sec",
+        "seg",
+        "wheel"
+      ],
+      "modelCalls": 0
+    },
+    {
+      "id": "statue-face",
+      "width": 1440,
+      "title": "Face Isolate",
+      "ms": 3357,
+      "parts": [
+        "ba",
+        "fader",
+        "knob",
+        "sec"
+      ],
+      "modelCalls": 0
+    },
+    {
+      "id": "night-bw",
+      "width": 1440,
+      "title": "Gritty B&W",
+      "ms": 3078,
+      "parts": [
+        "ba",
+        "fader",
+        "knob",
+        "sec"
+      ],
+      "modelCalls": 0
+    },
+    {
+      "id": "udon-bright",
+      "width": 1440,
+      "title": "Appetising",
+      "ms": 3933,
+      "parts": [
+        "curve",
+        "fader",
+        "knob",
+        "sec",
+        "swatch"
+      ],
+      "modelCalls": 0
+    },
+    {
+      "id": "harbour-polaroid",
+      "width": 1440,
+      "title": "Polaroid Fade",
+      "ms": 3336,
+      "parts": [
+        "ba",
+        "curve",
+        "fader",
+        "knob",
+        "sec",
+        "swatch"
+      ],
+      "modelCalls": 0
+    },
+    {
+      "id": "dog-dreamy",
+      "width": 1440,
+      "title": "Dreamy Pastel",
+      "ms": 4114,
+      "parts": [
+        "ba",
+        "curve",
+        "fader",
+        "knob",
+        "sec",
+        "swatch"
+      ],
+      "modelCalls": 0
+    },
+    {
+      "id": "indoor-fix",
+      "width": 390,
+      "title": "Indoor Fix",
+      "ms": 3199,
+      "parts": [
+        "sec",
+        "fader",
+        "knob",
+        "ba"
+      ],
+      "modelCalls": 0
+    },
+    {
+      "id": "street-90s",
+      "width": 390,
+      "title": "90s Film",
+      "ms": 3575,
+      "parts": [
+        "sec",
+        "curve",
+        "fader",
+        "knob",
+        "swatch"
+      ],
+      "modelCalls": 0
+    },
+    {
+      "id": "lake-teal",
+      "width": 390,
+      "title": "Teal Mood",
+      "ms": 3676,
+      "parts": [
+        "sec",
+        "wheel",
+        "fader",
+        "knob",
+        "seg",
+        "ba"
+      ],
+      "modelCalls": 0
+    },
+    {
+      "id": "statue-face",
+      "width": 390,
+      "title": "Face Isolate",
+      "ms": 3547,
+      "parts": [
+        "sec",
+        "fader",
+        "knob",
+        "ba"
+      ],
+      "modelCalls": 0
+    },
+    {
+      "id": "night-bw",
+      "width": 390,
+      "title": "Gritty B&W",
+      "ms": 3107,
+      "parts": [
+        "sec",
+        "fader",
+        "knob",
+        "ba"
+      ],
+      "modelCalls": 0
+    },
+    {
+      "id": "udon-bright",
+      "width": 390,
+      "title": "Appetising",
+      "ms": 3615,
+      "parts": [
+        "sec",
+        "fader",
+        "knob",
+        "curve",
+        "swatch"
+      ],
+      "modelCalls": 0
+    },
+    {
+      "id": "harbour-polaroid",
+      "width": 390,
+      "title": "Polaroid Fade",
+      "ms": 3511,
+      "parts": [
+        "sec",
+        "curve",
+        "fader",
+        "knob",
+        "swatch",
+        "ba"
+      ],
+      "modelCalls": 0
+    },
+    {
+      "id": "dog-dreamy",
+      "width": 390,
+      "title": "Dreamy Pastel",
+      "ms": 4325,
+      "parts": [
+        "sec",
+        "fader",
+        "knob",
+        "curve",
+        "swatch",
+        "ba"
+      ],
+      "modelCalls": 0
+    }
+  ],
+  "live": [
+    {
+      "sample": "indoor",
+      "prompt": "fix this dark, orange indoor shot",
+      "title": "Indoor Warmth",
+      "ms": 5518,
+      "source": "Live model · 4.0 s",
+      "parts": [
+        "sec",
+        "fader",
+        "knob",
+        "curve",
+        "btn"
+      ],
+      "modelCalls": 1
+    },
+    {
+      "sample": "landscape",
+      "prompt": "cinematic and moody, teal shadows",
+      "title": "Teal Mood",
+      "ms": 4473,
+      "source": "Live model · 3.3 s",
+      "parts": [
+        "sec",
+        "fader",
+        "knob",
+        "wheel",
+        "seg",
+        "ba"
+      ],
+      "modelCalls": 1
+    },
+    {
+      "sample": "night",
+      "prompt": "make it a black-and-white street photo, gritty",
+      "title": "Gritty B&W",
+      "ms": 4395,
+      "source": "Live model · 2.9 s",
+      "parts": [
+        "sec",
+        "fader",
+        "knob",
+        "txt",
+        "ba"
+      ],
+      "modelCalls": 1
+    },
+    {
+      "sample": "portrait",
+      "prompt": "bring out the face, soften the background",
+      "title": "Face Lift",
+      "ms": 4343,
+      "source": "Live model · 3.0 s",
+      "parts": [
+        "sec",
+        "fader",
+        "knob",
+        "ba"
+      ],
+      "modelCalls": 1
+    }
+  ],
+  "checks": {
+    "replays never count as model calls": {
+      "pass": true
+    },
+    "different looks give different racks": {
+      "pass": true,
+      "detail": {
+        "distinctPartSets": 4,
+        "of": 8
+      }
+    },
+    "dragging a knob changes its value": {
+      "pass": true,
+      "detail": {
+        "label": "Grain",
+        "valueBefore": "0.4",
+        "valueAfter": "1"
+      }
+    },
+    "dragging a knob makes 0 model calls": {
+      "pass": true
+    },
+    "knobs work from the keyboard": {
+      "pass": true
+    },
+    "a recorded follow-up makes 0 model calls": {
+      "pass": true
+    },
+    "follow-up changes only a few controls": {
+      "pass": true,
+      "detail": {
+        "changed": 2,
+        "of": 6
+      }
+    },
+    "undo restores the values before the follow-up": {
+      "pass": true,
+      "detail": {
+        "knobsUndo": [
+          "-0.5",
+          "47",
+          "-8",
+          "0.99",
+          "1.8",
+          "0.4"
+        ],
+        "knobsBefore": [
+          "-0.5",
+          "47",
+          "-8",
+          "0.99",
+          "1.8",
+          "0.4"
+        ]
+      }
+    },
+    "redo brings the follow-up back": {
+      "pass": true,
+      "detail": {
+        "knobsRedo": [
+          "-0.5",
+          "58",
+          "-8",
+          "0.25",
+          "1.8",
+          "0.4"
+        ],
+        "knobsAfter": [
+          "-0.5",
+          "58",
+          "-8",
+          "0.25",
+          "1.8",
+          "0.4"
+        ]
+      }
+    },
+    "program view shows $state bindings": {
+      "pass": true
+    },
+    "applying a saved look makes 0 model calls": {
+      "pass": true
+    },
+    "batch zip downloads": {
+      "pass": true,
+      "detail": {
+        "bytes": 5020693
+      }
+    },
+    "batch makes 0 model calls": {
+      "pass": true
+    },
+    "export is full resolution": {
+      "pass": true,
+      "detail": {
+        "dims": [
+          2000,
+          1348
+        ],
+        "file": "old-town-90s-film.jpg"
+      }
+    },
+    "no page errors": {
+      "pass": true,
+      "detail": []
+    },
+    "live looks each made exactly the model calls shown": {
+      "pass": true,
+      "detail": [
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  },
+  "frame": {
+    "frames": 119,
+    "rafMedian": 16.699999999999818,
+    "rafP95": 16.800000000000182,
+    "renders": 40,
+    "renderMedian": 0.6000000238418579,
+    "renderP95": 0.8999999761581421,
+    "note": "headless Chromium with SwiftShader (CPU WebGL); a real GPU is much faster"
+  }
+}
