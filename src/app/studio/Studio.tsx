@@ -677,8 +677,7 @@ export default function Studio() {
     }
     if (!wipeDrag.current) return;
     if (phase === "up") {
-      wipeDrag.current = false;
-      push(`Before/after ${Math.round(wipeRef.current * 100)}%`, "control");
+      wipeDrag.current = false; // comparing is not an edit: no history entry
       return;
     }
     const r = c.getBoundingClientRect();

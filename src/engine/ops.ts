@@ -266,7 +266,7 @@ export function pack(o: Op, frame: FrameInfo): Packed {
     case "split":
       return { f: { sh: wheelVec(p.shadows, 0.6, 0), hi: wheelVec(p.highlights, 0.6, 0), bal: n("balance") * 0.25 } };
     case "grade":
-      return { f: { lift: wheelVec(p.lift, 0.25, 0.2), gamma: wheelVec(p.gamma, 0.5, 0.5), gain: wheelVec(p.gain, 0.5, 0.5) } };
+      return { f: { lift: wheelVec(p.lift, 0.4, 0.2), gamma: wheelVec(p.gamma, 0.5, 0.5), gain: wheelVec(p.gain, 0.5, 0.5) } };
     case "fade":
       return { f: { amount: n("amount") } };
     case "bw": {
