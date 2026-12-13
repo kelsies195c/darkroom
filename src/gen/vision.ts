@@ -50,6 +50,14 @@ async function download(key: keyof typeof MODELS, progress?: Progress): Promise<
   return res.arrayBuffer();
 }
 
+// a session runs one inference at a time (a second run while one is going fails): every run goes through this queue
+let queue: Promise<unknown> = Promise.resolve();
+function exclusive<T>(job: () => Promise<T>): Promise<T> {
+  const run = queue.then(job, job);
+  queue = run.catch(() => {});
+  return run;
+}
+
 const sessions = new Map<string, Promise<Session>>();
 async function session(key: "clipseg" | "migan", progress?: Progress): Promise<Session> {
   let p = sessions.get(key);
@@ -59,9 +67,9 @@ async function session(key: "clipseg" | "migan", progress?: Progress): Promise<S
       progress?.(`Starting ${MODELS[key].label}…`);
       const gpu = typeof navigator !== "undefined" && "gpu" in navigator;
       try {
-        return await o.InferenceSession.create(new Uint8Array(buf), { executionProviders: gpu ? ["webgpu", "wasm"] : ["wasm"] });
+        return await o.InferenceSession.create(new Uint8Array(buf), { executionProviders: gpu ? ["webgpu", "wasm"] : ["wasm"], logSeverityLevel: 3 });
       } catch {
-        return await o.InferenceSession.create(new Uint8Array(buf), { executionProviders: ["wasm"] });
+        return await o.InferenceSession.create(new Uint8Array(buf), { executionProviders: ["wasm"], logSeverityLevel: 3 });
       }
     })();
     sessions.set(key, p);
@@ -83,11 +91,11 @@ async function clip(img: Img, words: string[], progress?: Progress): Promise<Flo
   const px = new Float32Array(3 * S * S);
   for (let i = 0; i < S * S; i++) for (let c = 0; c < 3; c++) px[c * S * S + i] = (small.data[i * 4 + c] / 255 - MEAN[c]) / STD[c];
   const b = batch(words, tok);
-  const out = await s.run({
+  const out = await exclusive(() => s.run({
     input_ids: new o.Tensor("int64", BigInt64Array.from(b.ids.flat().map(BigInt)), [words.length, b.len]),
     attention_mask: new o.Tensor("int64", BigInt64Array.from(b.mask.flat().map(BigInt)), [words.length, b.len]),
     pixel_values: new o.Tensor("float32", px, [1, 3, S, S]),
-  });
+  }));
   return (await out.logits.getData()) as Float32Array;
 }
 
@@ -131,7 +139,7 @@ export async function inpaint(img: Img, hole: Mask, progress?: Progress): Promis
     // MI-GAN wants a binary mask where 255 = known pixels
     keep[i] = hole.data[i] >= 128 ? 0 : 255;
   }
-  const out = await s.run({ image: new o.Tensor("uint8", chw, [1, 3, h, w]), mask: new o.Tensor("uint8", keep, [1, 1, h, w]) });
+  const out = await exclusive(() => s.run({ image: new o.Tensor("uint8", chw, [1, 3, h, w]), mask: new o.Tensor("uint8", keep, [1, 1, h, w]) }));
   const r = (await out.result.getData()) as Uint8Array;
   const data = new Uint8ClampedArray(w * h * 4);
   for (let i = 0; i < w * h; i++) {

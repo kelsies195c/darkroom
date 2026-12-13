@@ -91,7 +91,7 @@ export class GenManager {
   private brushes = new Map<number, Mask>();
   private queue: (() => Promise<void>)[] = [];
   private running = false;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private timers = new Map<number, ReturnType<typeof setTimeout>>();
   private recorded: Promise<Recorded[]> | null = null;
   private vision: Promise<typeof import("./vision")> | null = null;
   private gen = 0;
@@ -186,14 +186,15 @@ export class GenManager {
   }
 
   private schedule(spec: LayerSpec, now = false) {
-    if (this.timer) clearTimeout(this.timer);
+    clearTimeout(this.timers.get(spec.i));
+    this.timers.delete(spec.i);
     const run = () => {
       this.queue.push(() => this.run(spec));
       void this.pump();
     };
     // typing a prompt or dragging a seed settles first; a fresh look runs at once
     if (now) run();
-    else this.timer = setTimeout(run, 250);
+    else this.timers.set(spec.i, setTimeout(run, 250));
   }
 
   private async pump() {
@@ -343,6 +344,11 @@ export class GenManager {
         void putLayer(key, { rect: done.rect, patch: done.patch, mask: done.mask, source: done.source, ms: done.ms, model: done.model });
       }
       if (gen !== this.gen) return;
+      // from the cache: the area chips still come from this photo's scan, when there is one
+      const { word } = parseMask(spec.mask);
+      const scanned = this.scans.get(`${word}:${spec.kind === "remove" ? "fine" : "fill"}`);
+      const picked = this.picks.get(spec.i);
+      if (scanned && !this.state.get(spec.i)?.chips.length) this.patch(spec.i, { chips: scanned.blobs.map((b) => ({ id: b.id, word: b.word, area: b.area, picked: !picked || picked.has(b.id) })) });
       done.spec ??= { kind: spec.kind, mask: spec.mask, prompt: spec.prompt, seed: spec.seed };
       this.results.set(key, done);
       this.patch(spec.i, { status: "done", progress: null, source: done.source, ms: done.ms || Math.round(performance.now() - t0), thumb: await thumbOf(done.patch) });

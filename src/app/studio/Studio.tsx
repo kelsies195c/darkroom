@@ -542,7 +542,8 @@ export default function Studio() {
         } else {
           setLook({ key, program: res.program, source: src, ms: res.ms, retried: res.retried, replayId: opts.replayId });
           setStream(null);
-          push(`“${q}”`, "ask");
+          // the snapshot is given here: lookRef only catches up on the next render (redo used to find it empty)
+          push(`“${q}”`, "ask", { program: res.program, state: { ...evaluateProgram(res.program).defaults }, key });
           window.setTimeout(() => setEntering(false), 2400);
         }
         if (res.fallback) flash("The model's rack couldn't be used, so here is a safe basic rack.", "warn");
@@ -558,8 +559,9 @@ export default function Studio() {
             return void run(rp.prompt, { replay: rp, replayId: rp.id });
           }
           if (!follow) {
-            setLook({ key, program: fallbackRack(contextRef.current?.stats.suggest), source: "fallback" });
-            push("Basic correction", "ask");
+            const fb = fallbackRack(contextRef.current?.stats.suggest);
+            setLook({ key, program: fb, source: "fallback" });
+            push("Basic correction", "ask", { program: fb, state: { ...evaluateProgram(fb).defaults }, key });
           }
           flash("No live model on this deployment. Try one of the recorded looks.", "warn");
           setLive(false);
@@ -620,10 +622,11 @@ export default function Studio() {
       setEntering(true);
       setSpot(new Set());
       setLooksOpen(false);
-      setLook({ key: ++keyRef.current, program: p.program, source: "preset" });
+      const key = ++keyRef.current;
+      setLook({ key, program: p.program, source: "preset" });
       setRestore({ ...p.state });
       setHint([]);
-      push(`Look: ${p.name}`, "look");
+      push(`Look: ${p.name}`, "look", { program: p.program, state: { ...p.state }, key });
       window.setTimeout(() => setEntering(false), 2000);
     },
     [push],

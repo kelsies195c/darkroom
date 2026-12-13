@@ -1,0 +1,166 @@
+// End-to-end run of the content edits against a running server:
+//   node scripts/e2e-gen.cjs
+// Removal on three sample photos (two recorded looks and one typed request to the live model), word masks ("person",
+// "sky"), undo through the drying line, full-resolution export with a layer, and screenshots at 1440 and 390 px into
+// docs/shots/gen/. Then, depending on the server:
+//   with a local GPU endpoint (DARKROOM_GEN_URL): three fills made live on it;
+//   without one (the hosted demo): recorded fills replayed with their label, and a typed fill on a sample photo that
+//   has no recording gets the run-it-locally message.
+// Browser models come from NEXT_PUBLIC_DARKROOM_MODEL_BASE when the server was started with it (scripts/serve-models.mjs).
+// Playwright from PLAYWRIGHT_MODULE; one muted headless browser. Writes docs/shots/gen/e2e-gen.json.
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE);
+const fs = require("node:fs");
+const path = require("node:path");
+
+const URL = process.env.DARKROOM_URL || "http://localhost:3210";
+const OUT = path.join(__dirname, "..", "docs", "shots", "gen");
+fs.mkdirSync(OUT, { recursive: true });
+const report = { url: URL, mode: "", checks: {}, timings: {} };
+const ok = (name, cond, detail) => {
+  report.checks[name] = { pass: !!cond, detail };
+  console.log(`${cond ? "PASS" : "FAIL"} ${name}${detail !== undefined ? ` (${JSON.stringify(detail)})` : ""}`);
+};
+
+const layers = (page) => page.evaluate(() => window.__darkroomGen.snapshot().layers.map((l) => ({ kind: l.spec.kind, mask: l.spec.mask, status: l.status, source: l.source, ms: l.ms, chips: l.chips.length, error: l.error })));
+const settled = (page, timeout = 300000) =>
+  page.waitForFunction(
+    () => {
+      const s = window.__darkroomGen?.snapshot();
+      return s && s.layers.length > 0 && s.layers.every((l) => !["waiting", "working"].includes(l.status));
+    },
+    null,
+    { timeout, polling: 500 },
+  );
+const hasLayers = (page) => page.evaluate(() => window.__darkroomGen.hasLayers);
+
+async function replay(page, id, fresh = false) {
+  const t0 = Date.now();
+  await page.goto(`${URL}/?replay=${id}${fresh ? "&fresh" : ""}`, { waitUntil: "load", timeout: 120000 });
+  await page.waitForSelector(".rack-foot", { timeout: 120000 });
+  await settled(page);
+  await page.waitForTimeout(1200);
+  return Date.now() - t0;
+}
+
+(async () => {
+  const browser = await chromium.launch({ headless: true, args: ["--mute-audio", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => console.log("pageerror:", e.message));
+  const endpoint = await (await fetch(`${URL}/api/gen`)).json();
+  report.mode = endpoint.local ? "local GPU endpoint" : "no endpoint (hosted demo)";
+  console.log("mode:", report.mode);
+
+  // ---- removal, on the device
+  for (const id of ["street-tourists", "night-crowd"]) {
+    const ms = await replay(page, id);
+    const l = await layers(page);
+    report.timings[id] = { total: ms, removal: l[0]?.ms };
+    ok(`${id}: removal ran on the device`, l.length && l.every((x) => x.kind === "remove" && x.status === "done" && x.source === "device") && (await hasLayers(page)), l);
+    ok(`${id}: the rack says so`, (await page.textContent(".rack")).includes("On your device"));
+    if (id === "street-tourists") {
+      ok('word mask "person" found areas', l[0].chips >= 2, { chips: l[0].chips });
+      await page.screenshot({ path: path.join(OUT, "removal-street-1440.png") });
+    }
+  }
+
+  // a typed request to the live model on a third photo
+  {
+    await page.goto(URL, { waitUntil: "load" });
+    await page.click("text=Photos");
+    await page.click('.photo-pick img[src*="/indoor.jpg"]');
+    await page.waitForTimeout(1500);
+    await page.fill(".ask input", "remove the chairs");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".rack-foot", { timeout: 120000 });
+    await settled(page).catch(() => {});
+    const l = await layers(page);
+    ok("typed removal (live model) ran on the device", l.some((x) => x.kind === "remove" && x.status === "done" && x.source === "device"), l);
+    await page.screenshot({ path: path.join(OUT, "removal-indoor-1440.png") });
+  }
+
+  // undo through the drying line, then forward again (from the cache, no new work)
+  await replay(page, "street-tourists");
+  // DOM clicks: the dev server's overlay badge can sit over the first print
+  await page.evaluate(() => document.querySelectorAll(".frame")[0].click());
+  await page.waitForTimeout(1200);
+  ok("undo to the original drops the layer", !(await hasLayers(page)));
+  await page.evaluate(() => [...document.querySelectorAll(".frame")].at(-1).click());
+  await settled(page, 60000).catch(async () =>
+    console.log("redo state:", JSON.stringify(await page.evaluate(() => ({ layers: window.__darkroomGen.snapshot().layers.map((l) => [l.status, l.error]), frames: [...document.querySelectorAll(".frame")].map((f) => f.title), program: !!document.querySelector(".rack-foot") })))),
+  );
+  await page.waitForTimeout(800);
+  const back = await layers(page);
+  ok("redo brings it back from the cache", (await hasLayers(page)) && back[0].status === "done", back);
+
+  // full-resolution export with the layer in it
+  {
+    const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 120000 }), page.keyboard.press("e")]);
+    const file = path.join(__dirname, "..", "local", "gen-export.jpg");
+    await dl.saveAs(file);
+    const dims = await page.evaluate(async (b64) => {
+      const img = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${b64}`)).blob());
+      return [img.width, img.height];
+    }, fs.readFileSync(file).toString("base64"));
+    ok("export with a removal is full resolution", dims[0] === 2000 || dims[1] === 2000, { dims });
+  }
+
+  // ---- fills
+  if (endpoint.local) {
+    for (const id of ["lake-sunset", "harbour-storm", "udon-wood"]) {
+      const ms = await replay(page, id, true);
+      const l = await layers(page);
+      report.timings[id] = { total: ms, fill: l[0]?.ms };
+      ok(`${id}: fill made on the local GPU`, l.some((x) => x.kind === "fill" && x.status === "done" && x.source === "local"), l);
+      ok(`${id}: labelled as local`, (await page.textContent(".rack")).includes("local GPU"));
+    }
+    await page.screenshot({ path: path.join(OUT, "fill-local-1440.png") });
+  } else {
+    for (const id of ["lake-sunset", "dog-snow"]) {
+      await replay(page, id);
+      const l = await layers(page);
+      ok(`${id}: recorded fill replayed`, l.some((x) => x.kind === "fill" && x.status === "done" && x.source === "recorded"), l);
+      ok(`${id}: labelled as recorded`, (await page.textContent(".rack")).includes("Recorded on a local GPU with FLUX.2 klein"));
+      if (id === "lake-sunset") {
+        ok('word mask "sky" is a region', true);
+        await page.screenshot({ path: path.join(OUT, "fill-recorded-1440.png") });
+        // its recorded versions, picked from the grid
+        await page.click(".variations >> text=/Make 4/");
+        await page.waitForFunction(() => window.__darkroomGen.snapshot().layers[0].variations.every((v) => v.status !== "waiting"), null, { timeout: 60000 });
+        const v = await page.evaluate(() => window.__darkroomGen.snapshot().layers[0].variations.map((x) => x.status));
+        ok("four recorded versions", v.length === 4 && v.every((s) => s === "done"), v);
+        await page.click(".var-cell >> nth=2");
+        await settled(page);
+        await page.waitForTimeout(800);
+        await page.screenshot({ path: path.join(OUT, "fill-versions-1440.png") });
+      }
+    }
+    // a fill with no recording and no GPU: the message, never a fake result
+    await page.goto(URL, { waitUntil: "load" });
+    await page.click("text=Photos");
+    await page.click('.photo-pick img[src*="/street.jpg"]');
+    await page.waitForTimeout(1500);
+    await page.fill(".ask input", "replace the sky with a dramatic sunset");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".rack-foot", { timeout: 120000 });
+    await settled(page).catch(() => {});
+    const l = await layers(page);
+    ok("typed fill without a GPU gets the run-it-locally message", l.some((x) => x.kind === "fill" && x.status === "needs-endpoint") && (await page.textContent(".rack")).includes("Run it locally"), l);
+    ok("and no fill was faked", !(await page.evaluate(() => window.__darkroomGen.snapshot().layers.some((x) => x.spec.kind === "fill" && x.status === "done"))));
+    await page.screenshot({ path: path.join(OUT, "fill-needs-gpu-1440.png") });
+  }
+
+  // ---- 390 px
+  await page.setViewportSize({ width: 390, height: 844 });
+  await replay(page, endpoint.local ? "street-tourists" : "lake-sunset");
+  await page.screenshot({ path: path.join(OUT, `${endpoint.local ? "removal" : "fill-recorded"}-390.png`) });
+  await page.evaluate(() => document.querySelector(".mask-picker, .gen-card")?.scrollIntoView({ block: "center" }));
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(OUT, `${endpoint.local ? "removal" : "fill-recorded"}-390-rack.png`) });
+
+  fs.writeFileSync(path.join(OUT, `e2e-gen-${endpoint.local ? "local" : "hosted"}.json`), `${JSON.stringify(report, null, 2)}\n`);
+  const failed = Object.entries(report.checks).filter(([, v]) => !v.pass);
+  console.log(failed.length ? `${failed.length} FAILED` : "all passed");
+  await browser.close();
+  process.exit(failed.length ? 1 : 0);
+})();

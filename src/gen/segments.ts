@@ -10,7 +10,7 @@ export type Blob = { id: string; word: string; area: number; box: { x: number; y
 export type Found = { word: string; area: number; blobs: Blob[]; prob: Mask };
 
 /** what the studio looks for in every photo, so the text model hears "sky 31%, person ×3" */
-export const SCAN = ["sky", "person", "car", "building", "tree", "water", "road", "grass", "table", "food", "dog", "mountain"];
+export const SCAN = ["sky", "person", "car", "building", "tree", "water", "road", "grass", "table", "chair", "food", "dog", "mountain"];
 
 // what people (and the model) call things → the word CLIPSeg is asked about
 const WORDS: Record<string, string[]> = {
@@ -22,6 +22,7 @@ const WORDS: Record<string, string[]> = {
   ground: ["ground", "floor", "pavement", "sidewalk"],
   table: ["table", "tabletop", "desk", "tablecloth", "table cloth"],
   grass: ["grass", "lawn", "field", "meadow"],
+  chair: ["chair", "chairs", "stool", "stools", "seat", "seats", "armchair", "armchairs"],
   water: ["water", "lake", "sea", "ocean", "river"],
 };
 
