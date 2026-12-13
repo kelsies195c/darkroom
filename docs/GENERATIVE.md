@@ -115,8 +115,11 @@ The hosted demo has no GPU:
   - They are labelled "Recorded on a local GPU with FLUX.2 klein. Run it locally to fill your own photos."
   - Each sample has 4 recorded versions.
   - The recordings are in `public/recorded/`; `scripts/record-fills.cjs` makes them.
-- **A typed fill with no recording** gets that message and the two setup steps. Darkroom never shows a fill it didn't
-  make.
+- **A typed fill gets a rack, not an error.** With no `DARKROOM_GEN_URL` the system prompt adds one rule
+  (`NO_FILL_RULE` in `src/rack/prompt.ts`, repeated next to the request): no fill ops; build the look part of the
+  request, with a rack note saying that generative fill needs a local GPU and that the samples' Content edits show
+  recorded fills. Darkroom never shows a
+  fill it didn't make. With a GPU connected the prompt is unchanged.
 
 ## Commands
 

@@ -44,7 +44,10 @@ export async function POST(req: Request) {
   const retry = typeof body.retry === "string" ? body.retry.slice(0, 1500) : "";
 
   const ask = retry ? `${prompt}\n\n(Your previous reply could not be used:\n${retry}\nWrite it again, following the rules.)` : prompt;
-  const user = [context && `IMAGE CONTEXT:\n${context}`, current && `CURRENT rack program:\n${current}`, `Request: ${ask}`].filter(Boolean).join("\n\n");
+  const fill = Boolean(process.env.DARKROOM_GEN_URL);
+  // said next to the request too: the system rule alone was not always enough to stop a fill op
+  const noFill = fill ? "" : 'NOTE: no local GPU here, so no gen op with kind "fill". For a fill request, build the look part and use the Rack note the rules give.';
+  const user = [context && `IMAGE CONTEXT:\n${context}`, current && `CURRENT rack program:\n${current}`, noFill, `Request: ${ask}`].filter(Boolean).join("\n\n");
 
   const abort = new AbortController();
   const total = setTimeout(() => abort.abort(), TOTAL_MS);
@@ -60,7 +63,7 @@ export async function POST(req: Request) {
         temperature: 0.3,
         max_tokens: 2400,
         messages: [
-          { role: "system", content: buildSystemPrompt({ edit: Boolean(current) }) },
+          { role: "system", content: buildSystemPrompt({ edit: Boolean(current), fill }) },
           { role: "user", content: user },
         ],
       }),

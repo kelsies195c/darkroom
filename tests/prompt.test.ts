@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildSystemPrompt, EXAMPLES, OP_CATALOG } from "../src/rack/prompt";
+import { buildSystemPrompt, EXAMPLES, NO_FILL_RULE, OP_CATALOG } from "../src/rack/prompt";
 import { guardProgram } from "../src/rack/program";
 import { OP_NAMES } from "../src/engine/ops";
 
@@ -8,6 +8,12 @@ describe("system prompt", () => {
   it("the committed prompts are what the library generates (run `npm run prompt` after changing it)", () => {
     expect(readFileSync("docs/system-prompt.md", "utf8")).toBe(buildSystemPrompt({ edit: false }));
     expect(readFileSync("docs/system-prompt-edit.md", "utf8")).toBe(buildSystemPrompt({ edit: true }));
+  });
+
+  it("without a local GPU the prompt rules out fills; with one it doesn't", () => {
+    expect(buildSystemPrompt({ edit: false, fill: false })).toContain(NO_FILL_RULE);
+    expect(buildSystemPrompt({ edit: true, fill: false })).toContain(NO_FILL_RULE);
+    expect(buildSystemPrompt({ edit: false })).not.toContain(NO_FILL_RULE);
   });
 
   it("lists every op and every component", () => {

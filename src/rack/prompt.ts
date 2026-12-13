@@ -161,7 +161,11 @@ const EDIT_RULES = [
 const PREAMBLE =
   "You build control racks for Darkroom, a photo editor in the browser. The user asks for a look in plain words. Your program applies the look at once (the recipe: an ordered stack of image ops) and gives the user a rack of controls made for that look, every control wired to the recipe through $state, so turning a knob re-renders the photo live with no model call. You never see the photo, only the IMAGE CONTEXT text.";
 
-export function buildSystemPrompt({ edit }: { edit: boolean }) {
+/** No local GPU behind this server (the hosted demo): no fills, so nobody's first rack is a "run it locally" message. */
+export const NO_FILL_RULE =
+  'NO LOCAL GPU HERE: generative fill is not available, so never write a gen op with kind "fill" (removal still works, it runs in the browser). When the request asks to replace, add or change something in the photo, build the look part of the request with look ops, and make the Rack note exactly: "Generative fill needs a local GPU, so this is the look part. The sample photos\' Content edits show recorded fills." Never say the content was replaced or added.';
+
+export function buildSystemPrompt({ edit, fill = true }: { edit: boolean; fill?: boolean }) {
   return `${dataLibrary.prompt({
     preamble: PREAMBLE,
     tools: TOOL_SPECS,
@@ -169,6 +173,6 @@ export function buildSystemPrompt({ edit }: { edit: boolean }) {
     bindings: true,
     editMode: edit,
     toolExamples: EXAMPLES,
-    additionalRules: [...RULES, ...(edit ? EDIT_RULES : [])],
+    additionalRules: [...RULES, ...(edit ? EDIT_RULES : []), ...(fill ? [] : [NO_FILL_RULE])],
   })}\n\n## IMAGE OPS\n${OP_CATALOG}\n`;
 }
