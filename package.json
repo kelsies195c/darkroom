@@ -4,7 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/copy-ort.mjs",
     "dev": "next dev -p 3210",
+    "prebuild": "node scripts/copy-ort.mjs",
     "build": "next build",
     "start": "next start -p 3210",
     "typecheck": "tsc --noEmit",

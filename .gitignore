@@ -15,3 +15,4 @@ video/film/public/fonts/
 video/work/
 video/vo/*.wav
 video/out/stills/*.png
+/public/ort/
