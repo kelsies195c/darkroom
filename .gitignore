@@ -1,0 +1,11 @@
+node_modules
+.next
+out
+*.tsbuildinfo
+next-env.d.ts
+.env*
+local/
+test-results/
+video/out/*.mp4
+video/takes/
+video/clips/
