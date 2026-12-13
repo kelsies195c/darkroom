@@ -668,7 +668,7 @@ export default function Studio() {
     const c = canvasRef.current;
     if (!c || !look?.program) return;
     if (phase === "down") {
-      if (!(e.target as HTMLElement).closest(".wipe-handle")) return;
+      if (!(e.target as HTMLElement).closest(".wipe-handle, .canvas-wrap")) return;
       wipeDrag.current = true;
       (e.currentTarget as Element).setPointerCapture(e.pointerId);
     }
