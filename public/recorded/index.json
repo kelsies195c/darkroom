@@ -11,7 +11,7 @@
    "w": 1,
    "h": 1
   },
-  "ms": 5257
+  "ms": 10685
  },
  {
   "sample": "landscape",
@@ -25,7 +25,7 @@
    "w": 1,
    "h": 1
   },
-  "ms": 5081
+  "ms": 11075
  },
  {
   "sample": "landscape",
@@ -39,7 +39,7 @@
    "w": 1,
    "h": 1
   },
-  "ms": 5092
+  "ms": 11490
  },
  {
   "sample": "landscape",
@@ -53,7 +53,7 @@
    "w": 1,
    "h": 1
   },
-  "ms": 5094
+  "ms": 11341
  },
  {
   "sample": "landscape",
@@ -67,7 +67,7 @@
    "w": 1,
    "h": 1
   },
-  "ms": 5254
+  "ms": 11666
  },
  {
   "sample": "travel",
@@ -81,7 +81,7 @@
    "w": 1,
    "h": 1
   },
-  "ms": 5699
+  "ms": 10812
  },
  {
   "sample": "travel",
@@ -95,7 +95,7 @@
    "w": 1,
    "h": 1
   },
-  "ms": 5172
+  "ms": 10974
  },
  {
   "sample": "travel",
@@ -109,7 +109,7 @@
    "w": 1,
    "h": 1
   },
-  "ms": 6493
+  "ms": 11203
  },
  {
   "sample": "travel",
@@ -123,7 +123,7 @@
    "w": 1,
    "h": 1
   },
-  "ms": 5399
+  "ms": 11297
  },
  {
   "sample": "pet",
@@ -137,7 +137,7 @@
    "w": 1,
    "h": 1
   },
-  "ms": 8236
+  "ms": 10884
  },
  {
   "sample": "pet",
@@ -151,7 +151,7 @@
    "w": 1,
    "h": 1
   },
-  "ms": 5530
+  "ms": 11249
  },
  {
   "sample": "pet",
@@ -165,7 +165,7 @@
    "w": 1,
    "h": 1
   },
-  "ms": 5989
+  "ms": 11307
  },
  {
   "sample": "pet",
@@ -179,7 +179,7 @@
    "w": 1,
    "h": 1
   },
-  "ms": 5916
+  "ms": 11448
  },
  {
   "sample": "food",
@@ -193,7 +193,7 @@
    "w": 1,
    "h": 1
   },
-  "ms": 6812
+  "ms": 12546
  },
  {
   "sample": "food",
@@ -207,7 +207,7 @@
    "w": 1,
    "h": 1
   },
-  "ms": 6882
+  "ms": 12670
  },
  {
   "sample": "food",
@@ -221,7 +221,7 @@
    "w": 1,
    "h": 1
   },
-  "ms": 7065
+  "ms": 12785
  },
  {
   "sample": "food",
@@ -235,63 +235,63 @@
    "w": 1,
    "h": 1
   },
-  "ms": 7088
+  "ms": 12876
  },
  {
   "sample": "indoor",
-  "mask": "table",
-  "prompt": "a ceramic vase with a bouquet of bright red tulips on a wooden table",
+  "mask": "on table",
+  "prompt": "a wooden table with a ceramic vase of red tulips in the center, soft natural light",
   "seed": 42,
-  "file": "cafe-tulips-42-b7b72d71",
+  "file": "cafe-tulips-42-c4db91d1",
   "rect": {
    "x": 0,
    "y": 0,
    "w": 1,
    "h": 1
   },
-  "ms": 9540
+  "ms": 11843
  },
  {
   "sample": "indoor",
-  "mask": "table",
-  "prompt": "a ceramic vase with a bouquet of bright red tulips on a wooden table",
+  "mask": "on table",
+  "prompt": "a wooden table with a ceramic vase of red tulips in the center, soft natural light",
   "seed": 143,
-  "file": "cafe-tulips-143-b7b72d71",
+  "file": "cafe-tulips-143-c4db91d1",
   "rect": {
    "x": 0,
    "y": 0,
    "w": 1,
    "h": 1
   },
-  "ms": 8101
+  "ms": 11978
  },
  {
   "sample": "indoor",
-  "mask": "table",
-  "prompt": "a ceramic vase with a bouquet of bright red tulips on a wooden table",
+  "mask": "on table",
+  "prompt": "a wooden table with a ceramic vase of red tulips in the center, soft natural light",
   "seed": 144,
-  "file": "cafe-tulips-144-b7b72d71",
+  "file": "cafe-tulips-144-c4db91d1",
   "rect": {
    "x": 0,
    "y": 0,
    "w": 1,
    "h": 1
   },
-  "ms": 6998
+  "ms": 12064
  },
  {
   "sample": "indoor",
-  "mask": "table",
-  "prompt": "a ceramic vase with a bouquet of bright red tulips on a wooden table",
+  "mask": "on table",
+  "prompt": "a wooden table with a ceramic vase of red tulips in the center, soft natural light",
   "seed": 145,
-  "file": "cafe-tulips-145-b7b72d71",
+  "file": "cafe-tulips-145-c4db91d1",
   "rect": {
    "x": 0,
    "y": 0,
    "w": 1,
    "h": 1
   },
-  "ms": 6910
+  "ms": 12349
  },
  {
   "sample": "portrait",
@@ -305,7 +305,7 @@
    "w": 1,
    "h": 1
   },
-  "ms": 6859
+  "ms": 12582
  },
  {
   "sample": "portrait",
@@ -319,7 +319,7 @@
    "w": 1,
    "h": 1
   },
-  "ms": 7071
+  "ms": 12707
  },
  {
   "sample": "portrait",
@@ -333,7 +333,7 @@
    "w": 1,
    "h": 1
   },
-  "ms": 7077
+  "ms": 12992
  },
  {
   "sample": "portrait",
@@ -347,6 +347,6 @@
    "w": 1,
    "h": 1
   },
-  "ms": 7173
+  "ms": 13020
  }
 ]
