@@ -5,7 +5,7 @@
 // docs/shots/gen/. Then, depending on the server:
 //   with a local GPU endpoint (DARKROOM_GEN_URL): three fills made live on it;
 //   without one (the hosted demo): recorded fills replayed with their label, and a typed fill on a sample photo that
-//   has no recording gets the run-it-locally message.
+//   has no recording gets the look part and one line on where fills run, never a fill layer.
 // Browser models come from NEXT_PUBLIC_DARKROOM_MODEL_BASE when the server was started with it (scripts/serve-models.mjs).
 // Playwright from PLAYWRIGHT_MODULE; one muted headless browser. Writes docs/shots/gen/e2e-gen.json.
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE);
@@ -131,6 +131,26 @@ async function replay(page, id, fresh = false) {
     ok("export with a removal is full resolution", dims[0] === 2000 || dims[1] === 2000, { dims });
   }
 
+  // ---- what the film shows, listed first and playable without a GPU
+  {
+    await page.goto(URL, { waitUntil: "load" });
+    await page.waitForSelector('ul[aria-label="From the film"]');
+    const items = await page.$$eval('ul[aria-label="From the film"] li', (li) => li.map((x) => x.textContent));
+    const want = ["fix this dark, orange indoor shot", "make it look like a 90s film photo", "remove the tourists", "replace the sky with a sunset"];
+    ok("the film's examples are listed first, once each", items.length === 4 && want.every((w, i) => items[i].includes(w)) && items[1].includes("add a vignette I can control"), items);
+    const all = await page.$$eval(".rack-empty .try-p", (p) => p.map((x) => x.textContent));
+    ok("and not listed again below", all.length === new Set(all).size, all);
+    await shot(page, { path: path.join(OUT, "film-list-1440.png") });
+    // a look without content edits: no gen layers to wait for
+    await page.goto(`${URL}/?replay=street-90s`, { waitUntil: "load", timeout: 120000 });
+    await page.waitForSelector(".rack-foot", { timeout: 120000 });
+    await page.waitForTimeout(1200);
+    await page.fill(".ask input", "add a vignette I can control");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.querySelector(".rack")?.textContent.includes("Vignette"), null, { timeout: 60000 });
+    ok("the film's vignette follow-up replays with 0 model calls", (await page.textContent(".calls-n")).trim() === "0");
+  }
+
   // ---- fills
   if (endpoint.local) {
     for (const id of ["lake-sunset", "harbour-storm", "udon-wood"]) {
@@ -142,7 +162,7 @@ async function replay(page, id, fresh = false) {
     }
     await shot(page, { path: path.join(OUT, "fill-local-1440.png") });
   } else {
-    for (const id of ["lake-sunset", "dog-snow"]) {
+    for (const id of ["lake-sunset", "dog-snow", "street-sky"]) {
       await replay(page, id);
       const l = await layers(page);
       ok(`${id}: recorded fill replayed`, l.some((x) => x.kind === "fill" && x.status === "done" && x.source === "recorded"), l);
@@ -161,7 +181,7 @@ async function replay(page, id, fresh = false) {
         await shot(page, { path: path.join(OUT, "fill-versions-1440.png") });
       }
     }
-    // a fill with no recording and no GPU: the message, never a fake result
+    // a fill asked for with no GPU behind the server: the look part and one honest line, no fill op, no fake result
     await page.goto(URL, { waitUntil: "load" });
     await page.click("text=Photos");
     await page.click('.photo-pick img[src*="/street.jpg"]');
@@ -169,9 +189,9 @@ async function replay(page, id, fresh = false) {
     await page.fill(".ask input", "replace the sky with a dramatic sunset");
     await page.keyboard.press("Enter");
     await page.waitForSelector(".rack-foot", { timeout: 120000 });
-    await settled(page).catch(() => {});
+    await page.waitForTimeout(3000);
     const l = await layers(page);
-    ok("typed fill without a GPU gets the run-it-locally message", l.some((x) => x.kind === "fill" && x.status === "needs-endpoint") && (await page.textContent(".rack")).includes("Run it locally"), l);
+    ok("typed fill without a GPU: no fill op, the rack says fills need a local GPU", !l.some((x) => x.kind === "fill") && /needs a local GPU/i.test(await page.textContent(".rack")), l);
     ok("and no fill was faked", !(await page.evaluate(() => window.__darkroomGen.snapshot().layers.some((x) => x.spec.kind === "fill" && x.status === "done"))));
     await shot(page, { path: path.join(OUT, "fill-needs-gpu-1440.png") });
   }

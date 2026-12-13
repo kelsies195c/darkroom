@@ -348,5 +348,61 @@
    "h": 1
   },
   "ms": 13020
+ },
+ {
+  "sample": "street",
+  "mask": "sky",
+  "prompt": "a warm sunset sky with soft orange and pink clouds rolling above the horizon",
+  "seed": 42,
+  "file": "street-sky-42-8e2bcf1b",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 14227
+ },
+ {
+  "sample": "street",
+  "mask": "sky",
+  "prompt": "a warm sunset sky with soft orange and pink clouds rolling above the horizon",
+  "seed": 143,
+  "file": "street-sky-143-8e2bcf1b",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 8697
+ },
+ {
+  "sample": "street",
+  "mask": "sky",
+  "prompt": "a warm sunset sky with soft orange and pink clouds rolling above the horizon",
+  "seed": 144,
+  "file": "street-sky-144-8e2bcf1b",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 8950
+ },
+ {
+  "sample": "street",
+  "mask": "sky",
+  "prompt": "a warm sunset sky with soft orange and pink clouds rolling above the horizon",
+  "seed": 145,
+  "file": "street-sky-145-8e2bcf1b",
+  "rect": {
+   "x": 0,
+   "y": 0,
+   "w": 1,
+   "h": 1
+  },
+  "ms": 9388
  }
 ]

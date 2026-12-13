@@ -10,7 +10,7 @@
           "mask": "person",
           "status": "done",
           "source": "device",
-          "ms": 4454,
+          "ms": 2993,
           "chips": 4,
           "error": null
         }
@@ -33,7 +33,7 @@
           "mask": "person",
           "status": "done",
           "source": "device",
-          "ms": 3415,
+          "ms": 3921,
           "chips": 2,
           "error": null
         }
@@ -50,7 +50,7 @@
           "mask": "chair",
           "status": "done",
           "source": "device",
-          "ms": 3826,
+          "ms": 4381,
           "chips": 4,
           "error": null
         }
@@ -67,7 +67,7 @@
           "mask": "person",
           "status": "done",
           "source": "device",
-          "ms": 4454,
+          "ms": 2993,
           "chips": 4,
           "error": null
         }
@@ -85,6 +85,40 @@
         ]
       }
     },
+    "the film's examples are listed first, once each": {
+      "pass": true,
+      "detail": [
+        "“fix this dark, orange indoor shot”Indoor Fix",
+        "“make it look like a 90s film photo”90s Film, then “add a vignette I can control”",
+        "“remove the tourists”Remove Tourists",
+        "“replace the sky with a sunset”Sunset Sky"
+      ]
+    },
+    "and not listed again below": {
+      "pass": true,
+      "detail": [
+        "“fix this dark, orange indoor shot”",
+        "“make it look like a 90s film photo”",
+        "“remove the tourists”",
+        "“replace the sky with a sunset”",
+        "“cinematic and moody, teal shadows”",
+        "“bring out the face, soften the background”",
+        "“make it a black-and-white street photo, gritty”",
+        "“warm, bright, appetising magazine shot”",
+        "“faded polaroid from a summer holiday”",
+        "“soft dreamy pastel look”",
+        "“remove the crowd, keep the neon”",
+        "“replace the sky with a sunset, then a warm film look”",
+        "“make the sky a stormy evening”",
+        "“put the dog on a snowy field”",
+        "“change the tablecloth to a dark wooden table”",
+        "“put a vase of tulips on the table”",
+        "“replace the hedge with a park at golden hour”"
+      ]
+    },
+    "the film's vignette follow-up replays with 0 model calls": {
+      "pass": true
+    },
     "lake-sunset: recorded fill replayed": {
       "pass": true,
       "detail": [
@@ -93,7 +127,7 @@
           "mask": "sky",
           "status": "done",
           "source": "recorded",
-          "ms": 5257,
+          "ms": 10685,
           "chips": 0,
           "error": null
         }
@@ -122,7 +156,7 @@
           "mask": "not dog",
           "status": "done",
           "source": "recorded",
-          "ms": 8236,
+          "ms": 10884,
           "chips": 0,
           "error": null
         }
@@ -131,19 +165,26 @@
     "dog-snow: labelled as recorded": {
       "pass": true
     },
-    "typed fill without a GPU gets the run-it-locally message": {
+    "street-sky: recorded fill replayed": {
       "pass": true,
       "detail": [
         {
           "kind": "fill",
           "mask": "sky",
-          "status": "needs-endpoint",
-          "source": null,
-          "ms": 0,
-          "chips": 1,
-          "error": "Generative fill runs on a local GPU, and none is connected here. Run it locally to fill your own photos: scripts/gen-local.sh, then start Darkroom with DARKROOM_GEN_URL set. Removal and looks work here."
+          "status": "done",
+          "source": "recorded",
+          "ms": 14227,
+          "chips": 0,
+          "error": null
         }
       ]
+    },
+    "street-sky: labelled as recorded": {
+      "pass": true
+    },
+    "typed fill without a GPU: no fill op, the rack says fills need a local GPU": {
+      "pass": true,
+      "detail": []
     },
     "and no fill was faked": {
       "pass": true
@@ -154,12 +195,12 @@
   },
   "timings": {
     "street-tourists": {
-      "total": 22395,
-      "removal": 4454
+      "total": 21390,
+      "removal": 2993
     },
     "night-crowd": {
-      "total": 17550,
-      "removal": 3415
+      "total": 17915,
+      "removal": 3921
     }
   }
 }

@@ -55,6 +55,10 @@ const replays = (REPLAYS as unknown as Replay[]).map((r) => {
   const text = r.chunks.map((c) => c[1]).join("");
   return { ...r, title: /Rack\("([^"]+)"/.exec(text)?.[1] ?? "", gen: text.includes('op: "gen"') };
 });
+/** what the demo film shows, in its order, listed first so a viewer finds the same things (and each look once) */
+const FILM = ["indoor-fix", "street-90s", "street-tourists", "street-sky"];
+const filmReplays = FILM.map((id) => replays.find((r) => r.id === id)).filter((r) => !!r);
+const FILM_FOLLOW = "add a vignette I can control";
 
 type Photo = { id: string; name: string; full: ImageBitmap; preview: ImageBitmap; sample?: string };
 type Source = "live" | "replay" | "preset" | "fallback";
@@ -1268,10 +1272,24 @@ export default function Studio() {
                   Hi, I&apos;m Roll. Tell me how this photo should feel, and I&apos;ll develop it and hand you the controls.
                 </p>
               </div>
+              <h2>From the film</h2>
+              <p>The looks and edits the demo film shows, replayed from their recordings.</p>
+              <ul className="try" aria-label="From the film">
+                {filmReplays.map((r) => (
+                  <li key={r.id}>
+                    <button type="button" className="try-chip" onClick={() => void playReplay(r)} disabled={!!busy}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={sampleById(r.sample).thumb} alt="" />
+                      <span className="try-p">“{r.prompt}”</span>
+                      <span className="try-t">{r.follow?.some((f) => f.prompt === FILM_FOLLOW) ? `${r.title}, then “${FILM_FOLLOW}”` : r.title}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
               <h2>Looks I developed earlier</h2>
               <p>Real model replies, replayed at the speed they arrived.</p>
               <ul className="try" aria-label="Recorded looks">
-                {replays.filter((r) => !r.gen).map((r) => (
+                {replays.filter((r) => !r.gen && !FILM.includes(r.id)).map((r) => (
                   <li key={r.id}>
                     <button type="button" className="try-chip" onClick={() => void playReplay(r)} disabled={!!busy}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1285,7 +1303,7 @@ export default function Studio() {
               <h2>Content edits</h2>
               <p>Removal runs right here in your browser. Fills were recorded on a local GPU with FLUX.2 klein.</p>
               <ul className="try" aria-label="Recorded content edits">
-                {replays.filter((r) => r.gen).map((r) => (
+                {replays.filter((r) => r.gen && !FILM.includes(r.id)).map((r) => (
                   <li key={r.id}>
                     <button type="button" className="try-chip" onClick={() => void playReplay(r)} disabled={!!busy}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}

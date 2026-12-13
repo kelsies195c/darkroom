@@ -1,6 +1,6 @@
 [
   { "id": "indoor-fix", "sample": "indoor", "prompt": "fix this dark, orange indoor shot", "follow": ["a little warmer, keep it cosy"] },
-  { "id": "street-90s", "sample": "street", "prompt": "make it look like a 90s film photo", "follow": ["less grain, warmer"] },
+  { "id": "street-90s", "sample": "street", "prompt": "make it look like a 90s film photo", "follow": ["less grain, warmer", "add a vignette I can control"] },
   { "id": "lake-teal", "sample": "landscape", "prompt": "cinematic and moody, teal shadows", "follow": ["more contrast, darker sky"] },
   { "id": "statue-face", "sample": "portrait", "prompt": "bring out the face, soften the background", "follow": ["stronger blur"] },
   { "id": "night-bw", "sample": "night", "prompt": "make it a black-and-white street photo, gritty", "follow": ["more grain"] },
@@ -14,5 +14,6 @@
   { "id": "dog-snow", "sample": "pet", "prompt": "put the dog on a snowy field", "follow": ["colder light"], "gen": true },
   { "id": "udon-wood", "sample": "food", "prompt": "change the tablecloth to a dark wooden table", "follow": ["moodier light"], "gen": true },
   { "id": "cafe-tulips", "sample": "indoor", "prompt": "put a vase of tulips on the table", "follow": ["warmer, cosy evening"], "gen": true },
+  { "id": "street-sky", "sample": "street", "prompt": "replace the sky with a sunset", "gen": true },
   { "id": "statue-park", "sample": "portrait", "prompt": "replace the hedge with a park at golden hour", "follow": ["softer background"], "gen": true }
 ]
