@@ -106,6 +106,15 @@ Decisions made while building, and why. Things that could not be done are at the
 - The footer's "no model calls" note went: the calls counter in the top bar already says it, and the note wrapped.
 - On a phone the edge print drops the history label when the pins toggle is shown, instead of colliding with it.
 
+## The darkroom, all the way through (from docs/ux/polish.md: one idea everywhere, colours with one job each)
+- While the model works the print sits under the safelight (a red multiply wash). When a look lands, a fresh sheet
+  comes up out of white paper and the lights go on (1.5 s). Only when a look lands, never on a knob turn or undo;
+  skipped under reduced motion.
+- The film strip is a negative: amber frame numbers and stock name, a china-marker loop drawn around the current
+  frame (as on a contact sheet), a pending frame "developing" while the model works, and Roll at the end of the
+  roll as a sticker (a paper outline keeps his dark caps off the dark base).
+- Red now means safelight/attention only; static labels ("Adjust") went to ink, the calls counter to amber.
+
 ## Demo film
 - The 90s film beat uses the recorded look (labelled as a replay at its real timing). A live ask for the same look
   once came back without a grain control, and the beat is about turning the grain knob. The follow-up on it is typed

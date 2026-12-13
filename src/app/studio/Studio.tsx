@@ -105,6 +105,15 @@ function FocusPuck({ nx, ny, subscribe, fields, canvas, onDone }: { nx: string; 
   );
 }
 
+// A china-marker loop around the current frame, drawn when the frame is picked (as on a contact sheet).
+function GreasePencil() {
+  return (
+    <svg className="grease" viewBox="0 0 120 84" preserveAspectRatio="none" aria-hidden>
+      <path d="M62 6 C 96 4, 116 16, 114 42 C 112 70, 86 80, 56 78 C 24 76, 5 64, 6 40 C 7 18, 30 5, 66 9 C 80 11, 90 14, 96 19" pathLength={1} />
+    </svg>
+  );
+}
+
 export default function Studio() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -853,6 +862,15 @@ export default function Studio() {
     return () => clearTimeout(t);
   }, [look?.key, streaming]); // eslint-disable-line react-hooks/exhaustive-deps
   const mood: Mood = error ? "oops" : busy || streaming ? "busy" : cheer ? "happy" : "idle";
+  // the darkroom's one signature moment: while the model works the print sits under the safelight; when the look
+  // lands a fresh sheet comes up out of the paper and the lights go on
+  const working = !!busy || streaming;
+  const [printN, setPrintN] = useState(0);
+  const wasWorking = useRef(false);
+  useEffect(() => {
+    if (wasWorking.current && !working && look && !error && !reducedMotion) setPrintN((n) => n + 1);
+    wasWorking.current = working;
+  }, [working]); // eslint-disable-line react-hooks/exhaustive-deps
   const sourceLabel = !look
     ? ""
     : streaming || busy
@@ -1029,8 +1047,14 @@ export default function Studio() {
           onPointerMove={(e) => onStagePointer(e, "move")}
           onPointerUp={(e) => onStagePointer(e, "up")}
         >
-          <div className="canvas-wrap" data-developing={developing || undefined}>
+          <div className="canvas-wrap" data-developing={developing || undefined} data-safelight={(working && !!photo) || undefined}>
             <canvas ref={canvasRef} className="photo" aria-label={photo ? `${photo.name}, edited` : "Photo"} role="img" />
+            {printN > 0 && (
+              <div key={printN} className="print-dev" aria-hidden>
+                <span className="pd-red" />
+                <span className="pd-paper" />
+              </div>
+            )}
             {look?.program && !streaming && (
               <div className="wipe" style={{ left: `${wipe * 100}%` }} data-active={wipe > 0 || undefined}>
                 <span className="wipe-line" />
@@ -1117,16 +1141,39 @@ export default function Studio() {
           </form>
 
           <nav className="strip" aria-label="History">
+            <span className="strip-ed" aria-hidden>
+              DARKROOM 400 SAFETY FILM
+            </span>
             <ol>
               {history.map((h, i) => (
                 <li key={h.id}>
                   <button type="button" className="frame" aria-current={i === cursor || undefined} data-future={i > cursor || undefined} onClick={() => goTo(i)} title={h.label}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {h.thumb ? <img src={h.thumb} alt="" /> : <span className="frame-ph" />}
+                    <span className="frame-no" aria-hidden>
+                      ▸ {i + 1}A
+                    </span>
+                    <span className="frame-pic">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {h.thumb ? <img src={h.thumb} alt="" /> : <span className="frame-ph" />}
+                      {i === cursor && <GreasePencil key={h.id} />}
+                    </span>
                     <span className="frame-l">{h.label}</span>
                   </button>
                 </li>
               ))}
+              {working && (
+                <li aria-hidden>
+                  <span className="frame frame-next">
+                    <span className="frame-no">▸ {history.length + 1}A</span>
+                    <span className="frame-pic">
+                      <span className="frame-ph" />
+                    </span>
+                    <span className="frame-l">Developing…</span>
+                  </span>
+                </li>
+              )}
+              <li className="strip-roll" aria-hidden>
+                <Roll mood={mood} size={54} />
+              </li>
             </ol>
           </nav>
         </div>
