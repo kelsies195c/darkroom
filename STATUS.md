@@ -80,3 +80,83 @@ Film: see the last line of `video/FILM.md`.
 console: `OPENUI_LLM_API_BASE`, `OPENUI_LLM_API_KEY`, `OPENUI_LLM_MODEL`; optional `DARKROOM_LIMIT_PER_IP_HOUR`
 (default 30) and `DARKROOM_LIMIT_PER_HOUR` (default 300). Without the model variables the site serves the 8
 recorded looks. The live URL in the README and the film's end card is a placeholder until then.
+
+## Generative (branch)
+
+Branch `generative`, not merged. Content edits: removal, word masks and generative fill, written by the model as
+`gen` ops with their own rack parts (`MaskPicker`, `GenLayer`, `Strength`, `Variations`, `ReplayNote`). Details and
+setup: [`docs/GENERATIVE.md`](docs/GENERATIVE.md). Decisions: `NOTES.md`. Judge pass: `docs/REVIEW.md`.
+
+**What works**
+
+| Flow | Hosted demo | Local run with `DARKROOM_GEN_URL` |
+|---|---|---|
+| Removal ("remove the tourists", "remove the chairs") | live, in the browser (MI-GAN) | live, in the browser |
+| Word masks (person, sky, chair, "not dog") | live, in the browser (CLIPSeg) | live |
+| Brush selection | live | live |
+| Fill on the 6 sample photos (sky, storm, snow, wood, tulips, park) | replays recorded real fills, 4 versions each, labelled "Recorded on a local GPU with FLUX.2 klein" | live on the local GPU, FLUX.2 klein 4B |
+| Typed fill on your own photo | says fills need the local GPU, with the two setup steps; no fake result | live on the local GPU |
+| Undo/redo, IndexedDB cache, full-size export, saved looks without gen | live | live |
+
+**Tests**
+
+- `npm test`: 62 passed, 30 skipped without `DARKROOM_PLAYWRIGHT` (92 with it). The content-edit cases cover:
+  - mask grow/feather/blend and seam correction;
+  - the crop round trip;
+  - the CLIPSeg tokenizer;
+  - the `gen` op guard;
+  - the cache key;
+  - presets and links without gen;
+  - the local endpoint client with a mocked fetch: success, timeout, missing endpoint → the run-it-locally message,
+    upstream error;
+  - replay loading.
+- `node scripts/e2e-gen.cjs`, production build, one muted headless Chromium:
+  - **no endpoint (hosted mode): 18/18 pass.**
+  - **local endpoint: 15/15 pass.** This run predates the painted-selection check, which the hosted run includes.
+  - Results: `docs/shots/gen/e2e-gen-{hosted,local}.json`.
+- `node scripts/e2e.cjs` (the look checks) still passes on this branch.
+
+**Timings (this machine)**
+
+- **Browser removal:** 2.8–3.4 s on the sample photos and 3.6–5.0 s for "remove the chairs".
+  - Headless Chromium, WebAssembly threads, no GPU.
+  - The first run also downloads 28 MB (MI-GAN) + 139 MB (CLIPSeg) once; after that they come from the Cache API.
+- **Local fill on an RTX 4060 8 GB:** 5.2–6.1 s per fill in the app.
+  - The server alone takes about 3 s at 512 px and 11.5 s at 1024 px.
+  - The first request after the server starts takes about 12.5 s.
+  - VRAM about 5 GB idle, 7.1 GB at 1024 px.
+
+**Paths**
+
+- `src/gen/`: models, the manager, masks, the cache.
+- `src/server/gen.ts`, `src/app/api/gen/route.ts`: the local endpoint client.
+- `src/rack/genViews.tsx`: the parts.
+- `src/app/studio/Brush.tsx`: the brush.
+- `public/recorded/`: 25 recorded fills, 2.9 MB.
+- `scripts/gen-local.sh`: the GPU server.
+- `scripts/record-fills.cjs`, `scripts/e2e-gen.cjs`, `scripts/serve-models.mjs`.
+- `docs/shots/gen/`: screenshots.
+- Model weights (not in git):
+  - browser models, from Hugging Face on first use;
+  - GPU weights in `~/.cache/darkroom-models/` (7.5 GB).
+
+**Commands**
+
+```sh
+scripts/gen-local.sh                                   # FLUX.2 klein on 127.0.0.1:7861 (setup in docs/GENERATIVE.md)
+DARKROOM_GEN_URL=http://127.0.0.1:7861 npm run dev     # fills on your photos
+node scripts/serve-models.mjs                          # browser models from a local folder, for tests
+NEXT_PUBLIC_DARKROOM_MODEL_BASE=http://127.0.0.1:7870 npm run dev
+PLAYWRIGHT_MODULE=<path> DARKROOM_URL=<url> node scripts/e2e-gen.cjs
+PLAYWRIGHT_MODULE=<path> DARKROOM_URL=<url> node scripts/record-fills.cjs   # server with DARKROOM_GEN_URL
+```
+
+**What you need to do**
+
+- Decide whether to merge `generative` into `master`. Nothing in the look flows changed, apart from the history
+  snapshot fix (`NOTES.md`).
+- The hosted deploy needs no new variables. The deploy must serve the COOP/COEP headers from `next.config.ts` (Amplify
+  SSR does), and the browser models load from huggingface.co.
+- Two recorded fills are weak and could be re-recorded:
+  - the cafe tulips came back as a vase without tulips;
+  - the lighthouse keeps a thin halo.
