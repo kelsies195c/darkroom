@@ -160,13 +160,13 @@ area to your own local GPU endpoint, nowhere else. Exports carry no EXIF, so no 
 
 ## Tests
 
-`npm test`: 92 vitest tests (30 of them need the headless browser). Every op's shader is compared with its CPU reference on small images in headless Chromium
+`npm test`: 94 vitest tests (30 of them need the headless browser). Every op's shader is compared with its CPU reference on small images in headless Chromium
 (set `DARKROOM_PLAYWRIGHT` to a Playwright module path; skipped otherwise), plus the guard, the self-heal, the
 prompt being up to date, a preset round trip with 0 model calls, a follow-up edit, the rate limiter, the problem
 pins (found where they are, cleared when fixed, no false cast on a blue sky), share links, the $state map, and the
 content edits: mask grow/feather/blend and seam correction against CPU references, the crop round trip, CLIPSeg's
 tokenizer, the `gen` op guard, the cache key, saved looks without gen layers, and the local endpoint client with a
-mocked fetch (no network).
+mocked fetch (no network), and the recorded fills matching the looks that replay them.
 `node scripts/e2e.cjs [--live]` drives the built app end to end and writes the screenshots in `docs/shots/`;
 `node scripts/e2e-gen.cjs` does the content edits (removal, masks, undo, export, local or recorded fills) into
 `docs/shots/gen/`.

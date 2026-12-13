@@ -100,7 +100,7 @@ setup: [`docs/GENERATIVE.md`](docs/GENERATIVE.md). Decisions: `NOTES.md`. Judge 
 
 **Tests**
 
-- `npm test`: 62 passed, 30 skipped without `DARKROOM_PLAYWRIGHT` (92 with it). The content-edit cases cover:
+- `npm test`: 64 passed, 30 skipped without `DARKROOM_PLAYWRIGHT` (94 with it). The content-edit cases cover:
   - mask grow/feather/blend and seam correction;
   - the crop round trip;
   - the CLIPSeg tokenizer;
