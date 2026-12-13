@@ -379,11 +379,11 @@ const APP: Rect = [0, 52, 1440, 790];
 const FULL: Rect = [0, 52, 1440, 848];
 
 const at = (n: BeatName) => B(n).at;
-const drag1 = ft('film1', 5.87);
-const followed = ft('follow', 28.35);
-const removedAt = ft('remove', 20.4);
-const filledAt = ft('sky', 40.0);
-const batchReady = ft('batch', 36.4);
+const drag1 = ft('film1', 6.14);
+const followed = ft('follow', 33.85);
+const removedAt = ft('remove', 34.0);
+const filledAt = ft('sky', 50.9);
+const batchReady = ft('batch', 42.86);
 
 // ---------------------------------------------------------------- the film
 const between = (f: number, a: number, b: number) => f >= fr(a) - 2 && f <= fr(b) + 2;
@@ -419,8 +419,8 @@ export const StoryV2: React.FC = () => {
 				exit={end('remove')}
 				keys={[
 					{at: 0, r: APP, k: 1.08},
-					{at: ft('remove', 6.4), dur: 1.0, r: [600, 330, 440, 330], k: 2.4},
-					{at: removedAt + 1.2, dur: 1.0, r: [600, 230, 840, 520], k: 1.65},
+					{at: ft('remove', 5.2), dur: 0.9, r: [600, 330, 440, 330], k: 2.4},
+					{at: removedAt + 1.0, dur: 1.0, r: [10, 56, 1120, 700], k: 1.28},
 				]}
 			/>
 			<Card
@@ -429,7 +429,7 @@ export const StoryV2: React.FC = () => {
 				exit={end('sky')}
 				keys={[
 					{at: 0, r: APP, k: 1.08},
-					{at: ft('sky', 14.0) - 0.4, dur: 0.8, r: [1050, 240, 390, 290], k: 2.3},
+					{at: ft('sky', 18.3) - 0.4, dur: 0.8, r: [1050, 240, 390, 290], k: 2.3},
 					{at: filledAt + 1.3, dur: 1.1, r: [40, 64, 980, 640], k: 1.4},
 				]}
 			/>
@@ -440,8 +440,8 @@ export const StoryV2: React.FC = () => {
 				keys={[{at: 0, r: FULL, k: 1.04}]}
 				cy={590}
 				rings={[
-					{at: ft('undo', 46.5), until: ft('undo', 49.2), rect: [46, 806, 92, 84], dim: 0},
-					{at: ft('undo', 50.1), until: end('undo') - 0.3, rect: [160, 806, 92, 84], dim: 0},
+					{at: ft('undo', 57.1), until: ft('undo', 59.8), rect: [46, 806, 92, 84], dim: 0},
+					{at: ft('undo', 60.7), until: end('undo') - 0.3, rect: [160, 806, 92, 84], dim: 0},
 				]}
 			/>
 			<Card name="batch" enter={at('batch')} exit={end('batch')} keys={[{at: 0, r: APP, k: 1.08}, {at: batchReady - 0.3, dur: 1.0, r: [270, 270, 900, 360], k: 1.75}]} />
@@ -452,7 +452,7 @@ export const StoryV2: React.FC = () => {
 			<Caption text="Turning a knob: *0 *model *calls" a={drag1 - 0.4} b={end('film1') - 0.05} />
 			<Caption text="The rack is an *OpenUI *Lang program" a={at('program') + 0.1} b={end('program') - 0.05} />
 			<Caption text="“less grain, warmer”: only the *changed *values" a={at('follow') + 0.1} b={end('follow') - 0.05} />
-			<Caption text="“remove the tourists”, done *in *your *browser" a={at('remove') + 0.1} b={end('remove') - 0.05} />
+			<Caption text="“remove the tourists”: the street, *repainted" a={at('remove') + 0.1} b={end('remove') - 0.05} />
 			<Caption text="A new sky, painted on *your *own *GPU" a={at('sky') + 0.1} b={end('sky') - 0.05} />
 			<Caption text="Every step hangs on the *drying *line" a={at('undo') + 0.1} b={end('undo') - 0.05} />
 			<Caption text="Save the look. Batch it: *0 *model *calls" a={at('batch') + 0.1} b={end('batch') - 0.05} />
@@ -460,7 +460,7 @@ export const StoryV2: React.FC = () => {
 			<Calls a={0.5} b={end('hook') - 0.1} steps={ledger('hook')} note="live model" />
 			<Calls a={at('film1') + 0.2} b={end('program') - 0.1} steps={ledger('film1')} note="recorded look, knobs live" />
 			<Calls a={at('follow') + 0.2} b={end('follow') - 0.1} steps={ledger('follow')} note="recorded follow-up" />
-			<Calls a={at('remove') + 0.2} b={end('remove') - 0.1} steps={ledger('remove')} note="live model, 1 repair round" />
+			<Calls a={at('remove') + 0.2} b={end('remove') - 0.1} steps={ledger('remove')} note="live model" />
 			<Calls a={at('sky') + 0.2} b={end('sky') - 0.1} steps={ledger('sky')} note="live model" />
 			<Calls a={at('undo') + 0.2} b={end('undo') - 0.1} steps={ledger('undo')} note="undo and redo: no new call" />
 			<Calls a={at('batch') + 0.2} b={end('batch') - 0.1} steps={ledger('batch')} note="saved look, 4 photos" />
@@ -468,9 +468,9 @@ export const StoryV2: React.FC = () => {
 			<Tag text="Live model, real speed. The model wait is cut." a={0.4} b={end('hook')} dot={C.ok} />
 			<Tag text="Replay of a recorded model reply, at its real timing" a={at('film1') + 0.2} b={end('program')} />
 			<Tag text="Recorded follow-up reply, replayed at its real timing" a={at('follow') + 0.2} b={end('follow')} />
-			<Tag text={`Live model. On your device, 0 uploads. ${Math.round(cut('remove'))} s of waiting cut.`} a={at('remove') + 0.2} b={end('remove')} dot={C.ok} />
+			<Tag text={`On your device. 0 uploads. FLUX.2 klein, local GPU. Live, ${Math.round(cut('remove'))} s of waiting cut.`} a={at('remove') + 0.2} b={end('remove')} dot={C.ok} />
 			<Tag
-				text={`Generative fill: FLUX.2 klein on a local GPU. Live, ${Math.round(cut('sky'))} s of waiting cut.`}
+				text={`Generative fill: FLUX.2 klein, local GPU. Live, ${Math.round(cut('sky'))} s of waiting cut.`}
 				a={at('sky') + 0.2}
 				b={end('sky')}
 				dot={C.sun}
@@ -500,9 +500,9 @@ const End: React.FC = () => {
 				<div style={{marginTop: 46, display: 'flex', gap: 24, alignItems: 'center', fontFamily: BODY, fontWeight: 500, fontSize: 29, color: C.ink2, ...blurInOut(f, a + 40, b + 30, {blur: 10})}}>
 					<span>Built with OpenUI</span>
 					<span style={{width: 6, height: 6, borderRadius: 3, background: C.safe}} />
-					<span>Removal in your browser</span>
+					<span>Masks in your browser</span>
 					<span style={{width: 6, height: 6, borderRadius: 3, background: C.safe}} />
-					<span>Fills on your own GPU</span>
+					<span>Edits on your own GPU</span>
 				</div>
 				<div style={{marginTop: 34, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, ...blurInOut(f, a + 52, b + 30, {blur: 10})}}>
 					<span style={{fontFamily: BODY, fontWeight: 600, fontSize: 34, color: C.safe}}>{TL_URL}</span>

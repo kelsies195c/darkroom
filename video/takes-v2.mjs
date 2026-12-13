@@ -2,8 +2,8 @@
 //   v2-hook    indoor photo, typed "fix this dark, orange indoor shot", live model                       -> 1 model request
 //   v2-film    the recorded 90s film look on the street photo (replay), drag Grain, the Program, typed
 //              follow-up "less grain, warmer" (live), Save look, Batch on 4 photos                     -> 1 model request
-//   v2-remove  street photo, typed "remove the tourists" (live): found and removed in the browser,
-//              then held before/after                                                                -> 1 model request
+//   v2-remove  street photo, typed "remove the tourists" (live): found and repainted on the local GPU,
+//              then the before/after wipe dragged across the photo                         -> 1 model request
 //   v2-sky     landscape, typed "replace the sky with a sunset, then a warm film look" (live): the sky
 //              is filled by FLUX.2 klein on the local GPU; then undo / redo through the drying line     -> 1 model request
 // v1's takes (takes.mjs) are left as they are. The takes that type a first ask open with ?replay=none: no sample is
@@ -134,17 +134,33 @@ if (take === "v2-hook") {
   await rects("stage", ".stage");
   await rects("photo", "canvas.photo");
   await pause(2200);
-  // hold \ to see the photo before the edit, let go to see it after (focus off the ask box first, or \ is typed)
-  await page.evaluate(() => document.activeElement?.blur());
-  for (let i = 0; i < 2; i++) {
-    mark("before");
-    await page.keyboard.down("\\");
-    await pause(1300);
-    await page.keyboard.up("\\");
-    mark("after");
-    await pause(1300);
+  // drag the before/after wipe across the photo: left of it the street as shot, with the tourists
+  const photo = page.locator("canvas.photo");
+  const b = await photo.boundingBox();
+  const y = b.y + b.height * 0.5;
+  await cur.to(photo, 500, "photo");
+  await page.mouse.move(b.x + b.width * 0.04, y);
+  await page.evaluate(([a, c]) => window.__curMove(a, c, 300), [b.x + b.width * 0.04, y]);
+  await pause(350);
+  await page.mouse.down();
+  mark("wipe");
+  let x0 = b.x + b.width * 0.04;
+  // each step re-renders the full-size photo with its layer (about 0.1 s), so few steps keep the drag brisk
+  for (const [to, steps] of [[0.97, 16], [0.3, 12]]) {
+    const x1 = b.x + b.width * to;
+    for (let i = 1; i <= steps; i++) {
+      const x = x0 + (x1 - x0) * (0.5 - 0.5 * Math.cos((Math.PI * i) / steps));
+      await page.mouse.move(x, y);
+      await page.evaluate(([a, c]) => window.__curMove(a, c, 16), [x, y]);
+      await pause(16);
+    }
+    x0 = x1;
+    await pause(300);
   }
-  await pause(1000);
+  await page.mouse.up();
+  mark("wipe-end");
+  await cur.hide();
+  await pause(1400);
 } else if (take === "v2-sky") {
   await openPhoto("landscape");
   await start();

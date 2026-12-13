@@ -159,25 +159,24 @@ PLAYWRIGHT_MODULE=<path> DARKROOM_URL=<url> node scripts/record-fills.cjs   # se
 
 **Film v2**
 
-- **File:** `video/out/darkroom-demo-v2.mp4` (not in git). 64.4 s, 1920×1080, 30 fps, -16.0 LUFS, peak -1.3 dBFS.
+- **File:** `video/out/darkroom-demo-v2.mp4` (not in git). 63.7 s, 1920×1080, 30 fps, -16.0 LUFS, peak -1.5 dBFS.
+  Re-shot after the quality pass.
 - **Beats:**
   - live indoor fix;
   - recorded 90s look with a Grain drag (0 calls);
   - the program;
   - the follow-up;
   - "Then change what is in the photo.";
-  - live "remove the tourists" ("On your device · 0 uploads");
-  - live "replace the sky with a sunset, then a warm film look", filled on the local GPU (note "Generative fill: FLUX.2
-    klein, local GPU", the wait cut and said so);
+  - live "remove the tourists", removed on the local GPU (note "On your device. 0 uploads. FLUX.2 klein, local GPU",
+    29 s of waiting cut), then the before/after wipe;
+  - live "replace the sky with a sunset, then a warm film look", filled on the local GPU (note "Generative fill:
+    FLUX.2 klein, local GPU", 41 s of waiting cut);
   - undo through the drying line;
   - save look + batch;
   - end card.
-- **Beat list and the measured fill time:** `video/FILM.md`. Stills: `video/out/stills/v2-*.jpg`. v1 is untouched.
+- **Beat list and timings:** `video/FILM.md`. Stills: `video/out/stills/v2-*.jpg`. v1 is untouched.
 - **Rebuild:** `FILM=v2 RENDER_LOCK=<lock> ./render.sh`.
-- **Known in the film:**
-  - the removal rack's title is "Quiet Landscape". The model was misled by the context's word "landscape"; the context
-    now says "horizontal frame", and the recorded reply was redone.
-  - The end card's URL is the placeholder.
+- **Known in the film:** the end card's URL is the placeholder.
 
 **What you need to do**
 
