@@ -52,6 +52,11 @@ export async function setup(name, { w = 1440, h = 900, dpr = 2 } = {}) {
       log({ type: "call", kind, q, replay: false });
       fs.appendFileSync(`${HERE}takes/model-calls.log`, `${new Date().toISOString()} ${name} ${kind} (model): ${q}\n`);
     }
+    // generative fills go to the local image model, not the text model: logged apart, never counted as model calls
+    if (r.url().includes("/api/gen") && r.method() === "POST") log({ type: "gen" });
+  });
+  page.on("requestfinished", (r) => {
+    if (r.url().includes("/api/gen") && r.method() === "POST") log({ type: "gen-done" });
   });
   const frames = [];
   let n = 0;
