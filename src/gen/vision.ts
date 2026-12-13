@@ -69,10 +69,13 @@ async function session(key: SessionKey, progress?: Progress): Promise<Session> {
       progress?.(`Starting ${MODELS[key].label}…`);
       // SAM's encoder output feeds its decoder directly: keep both on the CPU, so the tensors stay readable
       const gpu = typeof navigator !== "undefined" && "gpu" in navigator && !key.startsWith("sam");
+      // SAM's encoder is the largest run: no memory arena, so its activations are freed after it (a phone or a busy
+      // laptop has little to spare)
+      const lean = key.startsWith("sam") ? { enableCpuMemArena: false, enableMemPattern: false } : {};
       try {
-        return await o.InferenceSession.create(new Uint8Array(buf), { executionProviders: gpu ? ["webgpu", "wasm"] : ["wasm"], logSeverityLevel: 3 });
+        return await o.InferenceSession.create(new Uint8Array(buf), { executionProviders: gpu ? ["webgpu", "wasm"] : ["wasm"], logSeverityLevel: 3, ...lean });
       } catch {
-        return await o.InferenceSession.create(new Uint8Array(buf), { executionProviders: ["wasm"], logSeverityLevel: 3 });
+        return await o.InferenceSession.create(new Uint8Array(buf), { executionProviders: ["wasm"], logSeverityLevel: 3, ...lean });
       }
     })();
     sessions.set(key, p);

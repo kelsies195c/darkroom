@@ -132,7 +132,7 @@ describe("where a removal runs (mocked fetch, no network)", () => {
   it("asks the GPU to continue the background and add nothing", () => {
     const p = removePrompt("person");
     expect(p).toMatch(/remove the people completely/);
-    expect(p).toMatch(/Do not add any new object/);
+    expect(p).toMatch(/only the empty background/);
     expect(removePrompt("chairs")).toMatch(/remove the chairs/);
   });
   it("nearby areas share one GPU edit, far ones get their own", () => {

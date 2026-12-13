@@ -82,7 +82,7 @@ export function editPrompt(kind: GenKind, mask: string, prompt: string): string 
 export function removePrompt(mask: string): string {
   const word = canonical(mask);
   const thing = word === "person" ? "people" : mask.replace(/\s+/g, " ").trim().toLowerCase();
-  return `Edit this photo: remove the ${thing} completely. Where they were, continue the background that is around them (the same ground, road, walls, floor and light), as if they had never been there. Do not add any new object, person, sign, box or shadow. Keep everything else exactly the same, with the same framing and perspective. Photorealistic.`;
+  return `Edit this photo: remove the ${thing} completely. Where they were, show only the empty background that continues around them: the same bare ground, pavement, road, walls or floor, in the same light, as if nothing had ever stood there. Keep everything else exactly the same, with the same framing and perspective. Photorealistic.`;
 }
 
 async function toPng(img: Img): Promise<Blob> {
