@@ -2,15 +2,15 @@
   "url": "http://localhost:3230",
   "mode": "local GPU endpoint",
   "checks": {
-    "street-tourists: removal ran on the device": {
+    "street-tourists: removal ran on the local GPU": {
       "pass": true,
       "detail": [
         {
           "kind": "remove",
           "mask": "person",
           "status": "done",
-          "source": "device",
-          "ms": 2644,
+          "source": "local",
+          "ms": 19549,
           "chips": 4,
           "error": null
         }
@@ -25,15 +25,15 @@
         "chips": 4
       }
     },
-    "night-crowd: removal ran on the device": {
+    "night-crowd: removal ran on the local GPU": {
       "pass": true,
       "detail": [
         {
           "kind": "remove",
           "mask": "person",
           "status": "done",
-          "source": "device",
-          "ms": 3187,
+          "source": "local",
+          "ms": 13492,
           "chips": 2,
           "error": null
         }
@@ -42,15 +42,15 @@
     "night-crowd: the rack says so": {
       "pass": true
     },
-    "typed removal (live model) ran on the device": {
+    "typed removal (live model) ran on the local GPU": {
       "pass": true,
       "detail": [
         {
           "kind": "remove",
           "mask": "chair",
           "status": "done",
-          "source": "device",
-          "ms": 3818,
+          "source": "local",
+          "ms": 11295,
           "chips": 4,
           "error": null
         }
@@ -66,14 +66,14 @@
           "kind": "remove",
           "mask": "person",
           "status": "done",
-          "source": "device",
-          "ms": 2644,
-          "chips": 0,
+          "source": "local",
+          "ms": 19549,
+          "chips": 4,
           "error": null
         }
       ]
     },
-    "a painted selection is removed on the device": {
+    "a painted selection is removed on the local GPU": {
       "pass": true
     },
     "export with a removal is full resolution": {
@@ -93,7 +93,7 @@
           "mask": "sky",
           "status": "done",
           "source": "local",
-          "ms": 10188,
+          "ms": 9962,
           "chips": 1,
           "error": null
         }
@@ -110,7 +110,7 @@
           "mask": "sky",
           "status": "done",
           "source": "local",
-          "ms": 5287,
+          "ms": 10428,
           "chips": 1,
           "error": null
         }
@@ -127,7 +127,7 @@
           "mask": "tablecloth",
           "status": "done",
           "source": "local",
-          "ms": 6465,
+          "ms": 12016,
           "chips": 1,
           "error": null
         }
@@ -135,28 +135,31 @@
     },
     "udon-wood: labelled as local": {
       "pass": true
+    },
+    "390: the removal's area chips are there (from the cache too)": {
+      "pass": true
     }
   },
   "timings": {
     "street-tourists": {
-      "total": 14671,
-      "removal": 2644
+      "total": 32168,
+      "removal": 19549
     },
     "night-crowd": {
-      "total": 13654,
-      "removal": 3187
+      "total": 26152,
+      "removal": 13492
     },
     "lake-sunset": {
-      "total": 17365,
-      "fill": 10188
+      "total": 19878,
+      "fill": 9962
     },
     "harbour-storm": {
-      "total": 12951,
-      "fill": 5287
+      "total": 23138,
+      "fill": 10428
     },
     "udon-wood": {
-      "total": 13960,
-      "fill": 6465
+      "total": 22758,
+      "fill": 12016
     }
   }
 }

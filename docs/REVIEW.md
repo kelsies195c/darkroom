@@ -109,10 +109,18 @@ This is a first-time judge opening the hosted demo with no GPU, then a local run
 15. **A cached removal lost its area chips on a fresh page.** The areas are now found again after the cached result
     shows.
 16. **"On your device. 0 uploads." was said twice** in a removal rack. It is now said once, on the layer.
+17. **The fills looked soft, and every fill had a halo.**
+    - A side-by-side comparison across 6 samples × 5 setups showed the fix: larger fills, 768 → 1024 px.
+    - The halos came from the seam colour correction. It is gone, and fill masks are traced by SlimSAM.
+    - The lighthouse, the dog's fur, the statue and the mountain line are clean now (`NOTES.md`, quality pass).
+18. **"Put a vase of tulips on the table" gave a vase without tulips.** The mask clipped the bouquet. `on table` now
+    includes the space above the table.
+19. **Removing a crowd left a smeared band.** With a local GPU, removal now runs on FLUX.2 klein and the night street
+    comes back empty. The hosted demo keeps MI-GAN in the browser.
 
 **What stays (said in docs/GENERATIVE.md).**
 
-- CLIPSeg's 352 px masks are coarse. The harbour lighthouse keeps a thin ring of old sky.
-- An added object follows its prompt loosely: the tulip vase can come back without tulips.
-- A large removal leaves a smooth patch.
+- CLIPSeg misses small, distant people (the middle of the street sample). The brush covers them.
+- Without a GPU, a large removal (a crowd) still leaves a smooth patch: MI-GAN is a fast inpainter, not a generator.
+- On a local GPU, a fill takes 10–15 s and a removal 10–40 s. That is the cost of the larger, sharper results.
 - A visitor to the hosted demo can't make a new fill. That is the honest cost of running fills only on a local GPU.

@@ -169,3 +169,47 @@ Decisions made while building, and why. Things that could not be done are at the
     remove the subject, and never add a fill after a removal.
   - It also used to mask "table" for "remove the chairs" because "chair" wasn't in the scan list. The mask now names
     the thing itself.
+
+## Quality pass on content edits (a side-by-side comparison, then the changes)
+
+The comparison was made on the 6 fill samples and 3 removals, seed 42. It ran the app's own mask, crop and composite
+code against sd-server.
+
+- **Fill size.** Crops now go up to 768 px and results come back at up to 1024 px (they were 496 → 768).
+  - That was the largest visible gain: wood grain, snowy branches and a crisp park instead of soft, upscaled patches.
+  - The cost is about +5 s per fill (5–6 s → 10–12 s on an RTX 4060 8 GB), with 7.0 GB of VRAM at the peak.
+  - Rejected:
+    - 8 steps (2× the time, a little more fine detail);
+    - the Q8_0 weights (+30% time, 4.3 GB more to download, hard to tell apart).
+- **The halos came from the seam colour correction, not the model.**
+  - The correction pulled the new pixels back toward the old ones along the mask's edge. That drew back the bright
+    sky around the lighthouse, the green fringe around the dog, the green rim on the statue and the rainbow band over
+    the lake.
+  - Turning it off alone exposed CLIPSeg's loose 352 px edge as a ring of old background.
+  - So fill masks are now traced by SlimSAM (Xenova/slimsam-77-uniform, Apache-2.0, 14 MB quantized). It gets three
+    points inside each CLIPSeg area. The model's pixels then go in as they are.
+  - SAM adds about 3 s per photo, once; the embedding is reused for every area. Its sessions run without ORT's memory
+    arena; the encoder's peak is the largest single allocation in the page.
+  - If SAM can't load, the old guided-filter path is used.
+  - SAM also traces things that look like the area but aren't: on the harbour, pale quarries on the hill came back as
+    "sky", and the storm painted dark clouds on them. Islands of SAM's mask whose mean CLIPSeg score is under the
+    blob threshold are dropped.
+  - SAM stays off for removals: from points it picks one part of a group (the mother, not her child).
+- **The tulips that never appeared were a mask bug.** The mask was the table, so the bouquet the model painted above it
+  was cut off.
+  - A new mask form, `on <surface>`, is the surface plus the 30% of the photo's height above it.
+  - The prompt now says: to add an object, mask `on <surface>`; to change a surface (a tablecloth), mask the surface
+    alone.
+- **Removal on the local GPU when one is connected.** MI-GAN smears groups and crowds. FLUX.2 klein turns the night crowd
+  into an empty street and the chairs into a clean wall.
+  - Nearby or dense areas share one crop (≤ 768 px). Far-apart small ones get their own close crop.
+  - The prompt names only what to show: "only the empty background that continues around them". An earlier list of
+    things not to add ("no box, no sign") primed a box.
+  - Without an endpoint (the hosted demo), MI-GAN in the browser as before. If the endpoint goes away mid-edit, the
+    removal falls back to the device.
+  - LaMa (Carve/LaMa-ONNX) was tried and dropped: 10× slower than MI-GAN in wasm for a small gain.
+- **Cache keys carry a pipeline version** (`KEY_MODEL`), so results from the old sizes and masks never come back.
+- **Not fixed:** CLIPSeg misses most of the small pedestrians in the middle of the street sample. Lower thresholds
+  (70 → 45) and finer tiles (4×3 → 6×4) only grew the areas it already found. The brush covers it.
+- **Test machine note.** Other sessions' servers on the same 14 GB machine left ~2 GB free at times, and the kernel
+  OOM-killed the test browser at SAM's peak (1.5–2.6 GB for the whole page). Test runs now wait for 4.3 GB free.

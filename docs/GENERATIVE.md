@@ -7,11 +7,13 @@ removal, a fill and a look. It writes `gen` ops into the recipe, and the rack ge
 | Edit | Where it runs | Model | Licence |
 |---|---|---|---|
 | Word masks ("sky", "person", "chairs") | in the browser | CLIPSeg rd64-refined, quantized ONNX (139 MB) | Apache-2.0 |
-| Removal | in the browser | MI-GAN pipeline v2, ONNX (28 MB) | MIT |
+| Exact edges for fills | in the browser | SlimSAM-77, quantized ONNX (14 MB) | Apache-2.0 |
+| Removal | in the browser, or on your own GPU when one is connected | MI-GAN pipeline v2, ONNX (28 MB); or FLUX.2 [klein] 4B | MIT; Apache-2.0 |
 | Generative fill | on your own GPU | FLUX.2 [klein] 4B, Q4_K_M GGUF, through stable-diffusion.cpp | Apache-2.0 |
 
-Nothing goes to a hosted image model. Removal and masks never leave the browser. A fill sends a crop around the area
-to the local endpoint on your machine and gets an image back.
+Nothing goes to a hosted image model. Masks never leave the browser, and neither does a removal without a GPU. A fill,
+or a removal with a GPU connected, sends a crop around the area to the local endpoint on your machine and gets an image
+back.
 
 ## How it fits the rack
 
@@ -28,7 +30,12 @@ to the local endpoint on your machine and gets an image back.
   - `ReplayNote`: where each edit ran, or how to run fills locally.
 - **Follow-ups edit in place.** "make the sunset more purple" only re-declares `$skyPrompt`. That one layer reruns; the
   look rack stays put.
-- **Masks.** A mask can be a word, everything but a word (`"not dog"`), `"all"`, or a painted selection.
+- **Masks.** A mask can be:
+  - a word;
+  - everything but a word (`"not dog"`);
+  - a surface and the space above it (`"on table"`, for putting something on it);
+  - `"all"`;
+  - or a painted selection.
 - **Cache.** Results are cached in IndexedDB under a hash of the photo, the edit, the mask, the prompt, the seed and the
   model. Undo, redo and reload never redo the work.
 - **Saved looks and share links never carry a content edit.** They belong to one photo, so `stripGen` removes the ops,
@@ -40,20 +47,32 @@ to the local endpoint on your machine and gets an image back.
 ### Removal
 
 - **Finding the area.** CLIPSeg looks at the whole frame plus 12 overlapping tiles, so distant people are found too.
-- **Removing.** Each area found is removed on its own small crop (≤ 512 px) by MI-GAN, one after the other.
+- **Removing without a GPU.** Each area found is removed on its own small crop (≤ 512 px) by MI-GAN, one after the
+  other. It runs in multi-threaded WebAssembly (the page is cross-origin isolated). Measured removals took 2.6–6.1 s
+  in a headless Chromium.
+- **Removing on a local GPU.** When an endpoint is connected, FLUX.2 klein repaints the areas instead.
+  - Nearby or dense areas share one crop of up to 768 px, and the result comes back at up to 1024 px.
+  - It is told to show "only the empty background that continues around them", and it rebuilds what the people
+    hid: pavement, a shop front, a cabinet.
+  - It is much better than MI-GAN on groups and crowds.
+  - If the endpoint stops answering, the removal falls back to MI-GAN.
 - **Blending.** The result is blended back only inside the grown, feathered mask.
-- **Speed.** Multi-threaded WebAssembly; the page is cross-origin isolated. Measured removals took 2.6–6.1 s in a
-  headless Chromium without a GPU.
 
 ### Fill
 
-- **What is sent.** The crop around the mask (≤ 496 px, padded for context) is sent with an instruction built from the
+- **The area.** CLIPSeg finds it.
+  - SlimSAM then traces each area's exact outline from three points inside it, about 3 s once per photo.
+  - Parts of SAM's outline that CLIPSeg doesn't back are dropped (a pale quarry on a hill traced as "sky").
+  - Without SAM, a guided filter snaps CLIPSeg's mask to the photo's edges.
+  - `"on table"` adds the space above the table, so a vase has room to stand up.
+- **What is sent.** The crop around the mask (≤ 768 px, padded for context) is sent with an instruction built from the
   model's prompt: "Edit this photo: where the sky is, show …".
-- **Size and speed.** The result comes back at up to 1.5× the crop (≤ 768 px). That takes about 5–9 s on an 8 GB
-  RTX 4060 (4 steps, cfg 1).
-- **Blending.** It is blended back only inside the feathered mask.
-- **Seam correction.** The colour is corrected only in a narrow band inside the mask's edge, so a new sunset keeps its
-  colours.
+- **Size and speed.** The result comes back at up to 1.5× the crop (≤ 1024 px). That takes about 10–15 s on an 8 GB
+  RTX 4060 (4 steps, cfg 1), with 7.0 GB of VRAM at the peak.
+- **Blending.** The model's pixels go in as they are, only inside the feathered mask.
+  - There is no colour correction at the seam.
+  - One used to pull the new pixels toward the old ones along the edge, and it drew the old sky or grass back in as a
+    halo.
 
 ## Run the generative fill locally
 
@@ -111,11 +130,9 @@ The hosted demo has no GPU:
 
 ## Known limits
 
-- CLIPSeg masks are coarse (352 px).
-  - Small or thin things can be missed, and soft edges can leave a faint halo; for example the lighthouse in the harbour
-    storm keeps a thin ring of the old sky.
-  - The brush is there for those.
-- Removing a large area (a whole crowd) leaves a smooth patch where the people were. MI-GAN is a fast inpainter, not a
-  generator.
-- An object added with a fill follows the prompt loosely: "a vase of tulips" can come back as a vase without tulips.
-  - Variations help.
+- CLIPSeg finds few of the small, distant pedestrians in the middle of the street sample. Lower thresholds and finer
+  tiles didn't help. The brush is there for those.
+- Without a GPU, removing a large area (a whole crowd) leaves a smooth patch where the people were. MI-GAN is a fast
+  inpainter, not a generator.
+- SAM's encoder peaks at about 1.5 GB of the page's memory, once per photo.
+- On a local GPU, the larger results cost time: about 10–15 s per fill, and more for a removal of several areas.

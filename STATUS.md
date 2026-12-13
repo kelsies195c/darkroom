@@ -91,8 +91,8 @@ setup: [`docs/GENERATIVE.md`](docs/GENERATIVE.md). Decisions: `NOTES.md`. Judge 
 
 | Flow | Hosted demo | Local run with `DARKROOM_GEN_URL` |
 |---|---|---|
-| Removal ("remove the tourists", "remove the chairs") | live, in the browser (MI-GAN) | live, in the browser |
-| Word masks (person, sky, chair, "not dog") | live, in the browser (CLIPSeg) | live |
+| Removal ("remove the tourists", "remove the chairs") | live, in the browser (MI-GAN) | live on the local GPU (FLUX.2 klein), MI-GAN if the endpoint drops |
+| Word masks (person, sky, chair, "not dog", "on table") | live, in the browser (CLIPSeg; SlimSAM traces fill edges) | live |
 | Brush selection | live | live |
 | Fill on the 6 sample photos (sky, storm, snow, wood, tulips, park) | replays recorded real fills, 4 versions each, labelled "Recorded on a local GPU with FLUX.2 klein" | live on the local GPU, FLUX.2 klein 4B |
 | Typed fill on your own photo | says fills need the local GPU, with the two setup steps; no fake result | live on the local GPU |
@@ -100,21 +100,24 @@ setup: [`docs/GENERATIVE.md`](docs/GENERATIVE.md). Decisions: `NOTES.md`. Judge 
 
 **Tests**
 
-- `npm test`: 64 passed, 30 skipped without `DARKROOM_PLAYWRIGHT` (94 with it). The content-edit cases cover:
-  - mask grow/feather/blend and seam correction;
+- `npm test`: 102 passed with `DARKROOM_PLAYWRIGHT` (30 of them need the headless browser). The content-edit cases
+  cover:
+  - mask grow/feather/blend, `on <surface>` masks, dropping SAM islands, the 768 → 1024 px sizes;
+  - removal routing (local GPU or device), the GPU removal prompt, grouping areas into crops;
   - the crop round trip;
   - the CLIPSeg tokenizer;
   - the `gen` op guard;
-  - the cache key;
+  - the versioned cache key;
   - presets and links without gen;
   - the local endpoint client with a mocked fetch: success, timeout, missing endpoint → the run-it-locally message,
     upstream error;
   - replay loading: every recorded fill is on disk, and every fill a recorded look asks for has its recording and 4
     versions.
 - `node scripts/e2e-gen.cjs`, production build, one muted headless Chromium:
-  - **no endpoint (hosted mode): 19/19 pass.**
-  - **local endpoint, sd-server running: 16/16 pass.** This run predates the 390 px chips check, which the hosted run
-    includes.
+  - **no endpoint (hosted mode): 19/19 pass** (before the quality pass).
+  - **local endpoint, sd-server running: 17/17 pass** (removal on the local GPU: street 19.5 s, night crowd 13.5 s,
+    chairs 11.3 s; fills 10–12 s).
+  - The hosted run was not repeated after the quality pass; hosted mode still removes with MI-GAN as before.
   - Results: `docs/shots/gen/e2e-gen-{hosted,local}.json`.
 - `node scripts/e2e.cjs` (the look checks) still passes on this branch.
 
@@ -135,7 +138,7 @@ setup: [`docs/GENERATIVE.md`](docs/GENERATIVE.md). Decisions: `NOTES.md`. Judge 
 - `src/server/gen.ts`, `src/app/api/gen/route.ts`: the local endpoint client.
 - `src/rack/genViews.tsx`: the parts.
 - `src/app/studio/Brush.tsx`: the brush.
-- `public/recorded/`: 25 recorded fills, 2.9 MB.
+- `public/recorded/`: 25 recorded fills, 4.5 MB.
 - `scripts/gen-local.sh`: the GPU server.
 - `scripts/record-fills.cjs`, `scripts/e2e-gen.cjs`, `scripts/serve-models.mjs`.
 - `docs/shots/gen/`: screenshots.
@@ -182,6 +185,4 @@ PLAYWRIGHT_MODULE=<path> DARKROOM_URL=<url> node scripts/record-fills.cjs   # se
   snapshot fix (`NOTES.md`).
 - The hosted deploy needs no new variables. The deploy must serve the COOP/COEP headers from `next.config.ts` (Amplify
   SSR does), and the browser models load from huggingface.co.
-- Two recorded fills are weak and could be re-recorded:
-  - the cafe tulips came back as a vase without tulips;
-  - the lighthouse keeps a thin halo.
+- CLIPSeg still misses most of the small pedestrians in the middle of the street sample; the brush covers them.
