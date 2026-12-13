@@ -125,3 +125,47 @@ Decisions made while building, and why. Things that could not be done are at the
   61 s render hit the memory cap and its ffmpeg pipe closed.
 - The film's model-call counter steps are copied from the recorder's ledger of POSTs to /api/look by `timeline.py`.
 - The live URL on the end card is a placeholder until the deployment exists.
+
+## Content edits (branch `generative`)
+
+- **Fills run on a local GPU only.** There is no hosted image model and no API key.
+  - The hosted demo replays fills recorded on a local GPU with the same model (FLUX.2 klein 4B), always labelled as
+    recorded.
+  - Removal and masks stay live because they run in the browser.
+  - The Cloudflare Workers AI client, its daily budget and the consent step were built first. They were dropped when
+    the decision moved to local only (`git log` has them).
+- **Word masks use CLIPSeg, not DETR panoptic.**
+  - The Xenova DETR export is broken: `pixel_mask` is fixed at 64×64, the stuff queries all return the same mask, and
+    fp32 gives NaN.
+  - CLIPSeg takes any word ("power lines" correctly finds nothing) and has a permissive licence.
+  - SAM was skipped. Click-to-pick is "the chips of the areas found" plus a brush, which covers what SAM would add
+    here.
+- **Small things.** Removal looks closer.
+  - It scans the whole frame plus 12 overlapping tiles and keeps areas at a lower bar (70/255 vs 102). The whole frame
+    alone missed distant pedestrians.
+  - Each area is removed on its own ≤ 512 px crop, which MI-GAN does best. One big crop smeared the bus stop.
+- **Region fills** (sky, table) keep areas above 60/255 and are snapped to edges with a guided filter.
+  - They reach a few px past the edge, so no ring of the old background stays.
+  - `"not dog"` inverts a subject mask, for "put the dog on a snowy field".
+- **Seam colour correction only in a narrow band inside the mask's edge.** A per-channel transfer over the whole patch
+  turned the new sunset blue-green. klein relights the whole crop at 512 px, but only the masked area is used.
+- **Fill output size.** The result comes back at 1.5× the crop, at most 768 px.
+  - At 1024 px it needs ~7 GB of VRAM and 12 s, against ~5–9 s here.
+  - The crop is ≤ 496 px with 35% padding for context.
+- **Layers on the CPU.** Compositing runs once per edit, not per frame, in normalised coordinates. So the same layer
+  composites onto the preview and the full export, and it is its own CPU reference in the tests.
+- **Cross-origin isolation** (COOP same-origin, COEP credentialless) gives WebAssembly threads. Removal went from tens
+  of seconds to ~3 s.
+  - `credentialless` keeps the Hugging Face weight downloads working.
+  - Every look e2e check still passes.
+- **One ONNX run at a time.** A second `session.run` while one is going fails ("Session already started"), so every run
+  goes through a queue.
+- **History entries now carry their own snapshot.** Before, an ask's entry read `lookRef` one frame later, and redo
+  could find it empty. This was older than the content edits; their e2e found it.
+- **The prompt rules for content edits came from recording.**
+  - The model first removed the dog to "put it on snow", added a whole-frame fill after a removal, and turned "add a
+    vase" into "replace the table with a vase".
+  - The rules now say: describe the whole area after the edit, mask `not <subject>` to change what is around it, never
+    remove the subject, and never add a fill after a removal.
+  - It also used to mask "table" for "remove the chairs" because "chair" wasn't in the scan list. The mask now names
+    the thing itself.

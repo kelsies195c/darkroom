@@ -53,10 +53,10 @@ function genSpecs(raw: unknown): LayerSpec[] {
 }
 
 type Replay = { id: string; sample: string; prompt: string; chunks: [number, string][]; follow?: Recording[] };
-const replays = (REPLAYS as unknown as Replay[]).map((r) => ({
-  ...r,
-  title: /Rack\("([^"]+)"/.exec(r.chunks.map((c) => c[1]).join(""))?.[1] ?? "",
-}));
+const replays = (REPLAYS as unknown as Replay[]).map((r) => {
+  const text = r.chunks.map((c) => c[1]).join("");
+  return { ...r, title: /Rack\("([^"]+)"/.exec(text)?.[1] ?? "", gen: text.includes('op: "gen"') };
+});
 
 type Photo = { id: string; name: string; full: ImageBitmap; preview: ImageBitmap; sample?: string };
 type Source = "live" | "replay" | "preset" | "fallback";
@@ -1281,7 +1281,21 @@ export default function Studio() {
               <h2>Looks I developed earlier</h2>
               <p>Real model replies, replayed at the speed they arrived.</p>
               <ul className="try" aria-label="Recorded looks">
-                {replays.map((r) => (
+                {replays.filter((r) => !r.gen).map((r) => (
+                  <li key={r.id}>
+                    <button type="button" className="try-chip" onClick={() => void playReplay(r)} disabled={!!busy}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={sampleById(r.sample).thumb} alt="" />
+                      <span className="try-p">“{r.prompt}”</span>
+                      <span className="try-t">{r.title}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <h2>Content edits</h2>
+              <p>Removal runs right here in your browser. Fills were recorded on a local GPU with FLUX.2 klein.</p>
+              <ul className="try" aria-label="Recorded content edits">
+                {replays.filter((r) => r.gen).map((r) => (
                   <li key={r.id}>
                     <button type="button" className="try-chip" onClick={() => void playReplay(r)} disabled={!!busy}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -24,6 +24,12 @@ More than knobs:
   it onto the face; the blur follows, no model call.
 - **Share links.** Copy link puts the look (program and knob positions, compressed) in the URL fragment. Whoever
   opens it gets the same rack on their own photo. A link never carries a photo.
+- **Content edits.** "Remove the tourists", "replace the sky with a sunset", "put the dog on a snowy field".
+  - The same model writes `gen` ops and the rack gets their parts: area chips and a brush, the result with Reroll, a
+    blend, 4 versions to pick from, and a note saying where each edit ran.
+  - Removal and word masks run in your browser (MI-GAN, CLIPSeg).
+  - Fills run on your own GPU (FLUX.2 klein 4B).
+  - Saved looks and links never carry them. See [Content edits](#content-edits).
 - **Roll**, a film canister, says hello in the empty rack, wobbles while a look develops, cheers when it lands.
 
 ![Darkroom, a 90s film look on a street photo](docs/shots/street-90s-1440-done.jpg)
@@ -127,19 +133,43 @@ photo ─▶ decode (EXIF orientation) ─▶ WebGL2 pipeline ◀── recipe  
 - **Replays**: 8 looks (each with a follow-up) recorded from the live model with their chunk timings, streamed back
   through the same guard and renderer. The app works without a model; replays count 0 model calls.
 
+## Content edits
+
+| | Where it runs | Model |
+|---|---|---|
+| Word masks ("sky", "person", "chairs") | your browser | CLIPSeg (Apache-2.0) |
+| Removal | your browser | MI-GAN (MIT) |
+| Generative fill | your own GPU, through `scripts/gen-local.sh` | FLUX.2 [klein] 4B (Apache-2.0) |
+
+- **On the hosted demo**, removal and masks run live. Fills on the sample photos replay results recorded on a local GPU
+  with the same model, and they are labelled as recorded.
+- **To fill your own photos:**
+  1. Run `scripts/gen-local.sh` once its weights are in place.
+  2. Start Darkroom with `DARKROOM_GEN_URL=http://127.0.0.1:7861`.
+- **More:** setup, how the layers blend and export at full size, timings and the known limits are in
+  [`docs/GENERATIVE.md`](docs/GENERATIVE.md).
+
+![Replace the sky with a sunset: a recorded fill with its four versions](docs/shots/gen/fill-versions-1440.png)
+
 ## Privacy
 
-Photos never leave the browser. Decoding, editing, the histogram and export all run locally; the model receives a
-five-line text summary (size, brightness, contrast, colour cast, dominant colours) and the prompt. Exports carry no
-EXIF, so no location data goes out with them.
+Photos never leave the browser. Decoding, editing, the histogram, removal, word masks and export all run locally; the
+model receives a five-line text summary (size, brightness, contrast, colour cast, dominant colours), the prompt, and,
+when the word-mask model is loaded, a segment line ("sky 31%, person ×3"). A generative fill sends a crop around the
+area to your own local GPU endpoint, nowhere else. Exports carry no EXIF, so no location data goes out with them.
 
 ## Tests
 
-`npm test`: 62 vitest tests. Every op's shader is compared with its CPU reference on small images in headless Chromium
+`npm test`: 92 vitest tests (30 of them need the headless browser). Every op's shader is compared with its CPU reference on small images in headless Chromium
 (set `DARKROOM_PLAYWRIGHT` to a Playwright module path; skipped otherwise), plus the guard, the self-heal, the
 prompt being up to date, a preset round trip with 0 model calls, a follow-up edit, the rate limiter, the problem
-pins (found where they are, cleared when fixed, no false cast on a blue sky), share links, and the $state map.
-`node scripts/e2e.cjs [--live]` drives the built app end to end and writes the screenshots in `docs/shots/`.
+pins (found where they are, cleared when fixed, no false cast on a blue sky), share links, the $state map, and the
+content edits: mask grow/feather/blend and seam correction against CPU references, the crop round trip, CLIPSeg's
+tokenizer, the `gen` op guard, the cache key, saved looks without gen layers, and the local endpoint client with a
+mocked fetch (no network).
+`node scripts/e2e.cjs [--live]` drives the built app end to end and writes the screenshots in `docs/shots/`;
+`node scripts/e2e-gen.cjs` does the content edits (removal, masks, undo, export, local or recorded fills) into
+`docs/shots/gen/`.
 
 ## Limits
 
