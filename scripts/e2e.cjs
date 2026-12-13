@@ -6,7 +6,8 @@
 const { chromium } = require(process.env.DARKROOM_PLAYWRIGHT);
 const fs = require("node:fs");
 const path = require("node:path");
-const LOOKS = require("../src/data/replays.json");
+// pure looks; the content edits have their own run (scripts/e2e-gen.cjs)
+const LOOKS = require("../src/data/replays.json").filter((r) => !r.chunks.map((c) => c[1]).join("").includes('op: "gen"'));
 
 const URL = process.env.DARKROOM_URL || "http://localhost:3210";
 const OUT = path.join(__dirname, "..", "docs", "shots");

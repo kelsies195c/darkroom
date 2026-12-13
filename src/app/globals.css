@@ -2375,7 +2375,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   gap: 6px;
 }
 .var-cell {
-  aspect-ratio: 1;
+  aspect-ratio: 3 / 2;
   padding: 0;
   border-radius: 8px;
   overflow: hidden;

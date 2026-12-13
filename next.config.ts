@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // a second build next to a running one (local runs only)
+  distDir: process.env.DARKROOM_DIST || ".next",
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   agentRules: false,

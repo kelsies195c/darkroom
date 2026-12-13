@@ -66,9 +66,11 @@ async function fromBlob(b: Blob): Promise<Img> {
   const d = g.getImageData(0, 0, c.width, c.height);
   return { w: d.width, h: d.height, data: d.data };
 }
-async function thumbOf(img: Img, max = 160): Promise<string> {
-  const s = Math.min(1, max / Math.max(img.w, img.h));
-  const t = cutImg(img, { x: 0, y: 0, w: 1, h: 1 }, Math.max(1, Math.round(img.w * s)), Math.max(1, Math.round(img.h * s)));
+/** the photo with this one result in it, small: what picking it will look like */
+async function thumbOf(base: Img, d: Stored, max = 220): Promise<string> {
+  const s = Math.min(1, max / Math.max(base.w, base.h));
+  const t = cutImg(base, { x: 0, y: 0, w: 1, h: 1 }, Math.max(1, Math.round(base.w * s)), Math.max(1, Math.round(base.h * s)));
+  composite(t, d.patch, d.mask, d.rect, 1);
   const c = new OffscreenCanvas(t.w, t.h);
   c.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(t.data), t.w, t.h), 0, 0);
   const b = await c.convertToBlob({ type: "image/jpeg", quality: 0.8 });
@@ -351,7 +353,7 @@ export class GenManager {
       if (scanned && !this.state.get(spec.i)?.chips.length) this.patch(spec.i, { chips: scanned.blobs.map((b) => ({ id: b.id, word: b.word, area: b.area, picked: !picked || picked.has(b.id) })) });
       done.spec ??= { kind: spec.kind, mask: spec.mask, prompt: spec.prompt, seed: spec.seed };
       this.results.set(key, done);
-      this.patch(spec.i, { status: "done", progress: null, source: done.source, ms: done.ms || Math.round(performance.now() - t0), thumb: await thumbOf(done.patch) });
+      this.patch(spec.i, { status: "done", progress: null, source: done.source, ms: done.ms || Math.round(performance.now() - t0), thumb: await thumbOf(base, done) });
       this.compose();
     } catch (e) {
       if (gen !== this.gen) return;
@@ -534,7 +536,7 @@ export class GenManager {
         }
         d.spec ??= { kind: spec.kind, mask: spec.mask, prompt: spec.prompt, seed };
         this.results.set(key, d);
-        const thumb = await thumbOf(d.patch);
+        const thumb = await thumbOf(base, d);
         const now = this.state.get(i);
         if (now) this.patch(i, { variations: now.variations.map((v) => (v.seed === seed ? { ...v, thumb, status: "done" } : v)) });
       } catch (e) {
