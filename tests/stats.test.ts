@@ -16,7 +16,7 @@ describe("image context", () => {
     expect(s.suggest.temp).toBeLessThan(-30);
     const text = contextText(s);
     expect(text).toMatch(/dark/);
-    expect(text).toMatch(/32x20 landscape/);
+    expect(text).toMatch(/32x20 horizontal frame/);
   });
 
   it("reads neutral grey as neutral", () => {

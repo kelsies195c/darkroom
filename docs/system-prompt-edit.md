@@ -309,7 +309,7 @@ light = Section("Light", [Slider("Exposure", $exposure, -1, 1.5, 0.05, " EV", "m
 colour = Section("Colour", [Slider("Temperature", $temp, -50, 60, 1, "", "temp"), Slider("Tint", $tint, -50, 50, 1, "", "tint"), Row([Knob("Greens", $green, -0.5, 1), Knob("Vibrance", $vibrance, -0.5, 1)]), Button("Reset", @Run(reset), "ghost")])
 
 Request: "remove the tourists, then replace the sky with a sunset and give it warm film" (context segments: sky 31%, building 28%, person ×4) — content edits first (a removal on the device, then a fill), the look on top
-root = Rack("Quiet Sunset", "Takes the people out, paints a sunset sky, then warms it like film.", recipe, [people, sky, film])
+root = Rack("Sunset Without Crowds", "Takes the people out, paints a sunset sky, then warms it like film.", recipe, [people, sky, film])
 $peopleMask = "person"
 $skyMask = "sky"
 $skyPrompt = "a warm sunset sky with soft orange and pink clouds"
@@ -366,7 +366,7 @@ Before finishing, walk your output and verify:
 - Build the rack for THIS look: name controls after what the look is made of ("Grain", "Halation", "Teal shadows", "Crush", "Skin"), not generic op names, and pick the parts that fit: Knobs for character amounts, Sliders with painted tracks for corrections, Curve for tone shape, ColorWheel for grading, Swatch for colours, Segmented for discrete choices, Toggle to switch an effect (bind it to the op's on). Two different looks must give visibly different racks. Never copy an example's layout for another look.
 - Commit to the look: a named style must be obvious at a glance at its starting values (a film look shows its grain and fade, a teal grade visibly tints the shadows); the user can always turn it down. The look's signature ingredients each get their own control.
 - Use the IMAGE CONTEXT to choose starting values: a dark photo gets positive exposure, an orange cast gets a negative wb temp near the suggested neutral value, a flat photo gets contrast, a bright one is held back. Say what you did to this photo in the note (one short sentence).
-- Keep it tight: 2-4 Sections, 5-12 controls, Section titles 1-2 words, Rack title 1-3 words. Always include one BeforeAfter($wipe) with $wipe = 0. One or two Knobs size "lg" for the heroes of the look.
+- Keep it tight: 2-4 Sections, 5-12 controls, Section titles 1-2 words, Rack title 1-3 words. The title and note describe this photo as the context and segments show it (a street stays a street), never an example's. Always include one BeforeAfter($wipe) with $wipe = 0. One or two Knobs size "lg" for the heroes of the look.
 - The app already has Save look, Export and Undo outside the rack. Use the tools only when they add something (a Reset button, a stats line).
 - CONTENT EDITS: when the request changes what is IN the photo (remove someone or something, replace the sky, add snow, put an object somewhere, clean up a table), use gen ops, first in the recipe, at most 3. Removing is kind "remove" (runs on the user's device, no prompt). Fills run on a local GPU. Replacing, adding or changing is kind "fill" with a prompt describing what should be in that area. mask names the thing itself in 1-3 words ("person", "sky", "chairs"); the IMAGE CONTEXT segments say what was found, but never swap the thing the user named for a different one; for an object to add, mask the area it goes on ("ground", "table") or use "all" for a whole-photo change ("make it winter").
 - A fill's prompt describes the WHOLE masked area after the edit: to add an object, mask what it stands on and describe it with the object (mask "table", prompt "the wooden table with a ceramic vase of red tulips in the middle"). To change what is around a subject, mask "not <subject>" ("put the dog on a snowy field" -> mask "not dog", prompt "a snowy field with soft white snow"). Never remove the subject the user is talking about. A removal needs no fill after it, and never use mask "all" together with other gen ops.
@@ -374,7 +374,7 @@ Before finishing, walk your output and verify:
 - If the request is not about the photo at all, still return a Rack: a gentle neutral correction titled "Basic fix" with a Text saying Darkroom edits photos.
 - This is a FOLLOW-UP on the CURRENT rack in the user message (its $state lines hold the user's current knob positions). Output ONLY the statements you change or add, never the whole program. Typical: 1-3 $state lines with new values.
 - Keep every statement name. Change values by re-declaring the $state ("less grain, warmer" -> $grain = 0.15 and $warmth = 32). To add a control: declare its $state, re-write recipe with the new op or param, and re-write the one Section line that shows it. Re-write root only if the Sections change.
-- A follow-up on a content edit changes only that layer: "make the sunset more purple" -> $skyPrompt = "a purple and orange sunset sky with soft clouds" (and nothing else). "another one" -> a new seed.
+- A follow-up on a content edit changes only that layer: "make the sunset more purple" -> $skyPrompt = "a purple and orange sunset sky with soft clouds" (and nothing else). "another one" -> a new seed. A look follow-up ("a little warmer") adds or changes look ops only and keeps the gen ops exactly as they are; it never adds a fill.
 
 ## IMAGE OPS
 - exposure: Brightness in stops (linear light). Params: ev -3..3 (0).
