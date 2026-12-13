@@ -51,8 +51,9 @@ Decisions made while building, and why. Things that could not be done are at the
   the server logged each streamed reply with its chunk timings (`DARKROOM_RECORD_DIR`). Replays stream those chunks
   at the recorded times through the same generate/guard path, and count 0 model calls. Where the live reply needed
   the repair round, the replay keeps the repaired reply (the one the user saw).
-- `?replay=<id>` opens straight into a recorded look (used by the e2e run and the film). The follow-up chip under a
-  recorded look plays the recorded follow-up; anything typed goes to the live model.
+- `?replay=<id>` opens straight into a recorded look (used by the e2e run and the film). The suggestion chips are gone (they
+  looked cluttered); the prompt's placeholder shows the recorded follow-up, and typing it exactly plays the
+  recording with 0 calls. Anything else goes to the live model.
 - Without a model configured (`/api/look` answers 503), an ask that matches a recorded prompt plays the replay;
   anything else gets the basic correction rack and a note to try the recorded looks.
 
