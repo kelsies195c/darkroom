@@ -297,9 +297,6 @@ export function ReplayNoteView() {
         Fills run on your local GPU. Removal runs in the browser. Nothing is uploaded.
       </p>
     );
-  return (
-    <p className="where ctl" style={style} data-local>
-      <span className="where-dot" aria-hidden /> On your device. 0 uploads.
-    </p>
-  );
+  // removals only: each layer's own status line already says "On your device · 0 uploads"
+  return null;
 }
