@@ -145,6 +145,32 @@ export function cropFor(box: { x: number; y: number; w: number; h: number } | nu
   return { rect: { x: x / W, y: y / H, w: w / W, h: h / H }, px: { x, y, w, h }, outW: r16(w * s), outH: r16(h * s) };
 }
 
+/** Drops the islands of a traced mask that the word model doesn't back: every 4-connected part of `m` (≥ 128) whose
+ *  mean of `prob` (any size, sampled at the same spot) is under `t`. SAM adds a pale quarry on a hill to "sky"; the
+ *  word model gives it a low score, while the sky between branches keeps a high one. */
+export function dropStray(m: Mask, prob: Mask, t: number): Mask {
+  const { w, h } = m;
+  const out: Mask = { w, h, data: new Uint8Array(m.data) };
+  const seen = new Uint8Array(w * h);
+  const stack: number[] = [], part: number[] = [];
+  for (let s0 = 0; s0 < w * h; s0++) {
+    if (seen[s0] || m.data[s0] < 128) continue;
+    let sum = 0;
+    part.length = 0;
+    seen[s0] = 1;
+    stack.push(s0);
+    while (stack.length) {
+      const i = stack.pop()!, x = i % w, y = (i - x) / w;
+      part.push(i);
+      sum += prob.data[Math.min(prob.h - 1, Math.floor((y * prob.h) / h)) * prob.w + Math.min(prob.w - 1, Math.floor((x * prob.w) / w))];
+      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1])
+        if (j >= 0 && !seen[j] && m.data[j] >= 128) (seen[j] = 1), stack.push(j);
+    }
+    if (sum / part.length < t) for (const i of part) out.data[i] = 0;
+  }
+  return out;
+}
+
 /** the mask plus the space above it, `d` px up from every masked pixel: room for something standing on a surface */
 export function raiseAbove(m: Mask, d: number): Mask {
   const out = { w: m.w, h: m.h, data: new Uint8Array(m.data) };

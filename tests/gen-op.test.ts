@@ -138,6 +138,7 @@ describe("where a removal runs (mocked fetch, no network)", () => {
   it("nearby areas share one GPU edit, far ones get their own", () => {
     const g = groupBoxes([{ x: 0, y: 0, w: 50, h: 100 }, { x: 80, y: 10, w: 40, h: 90 }, { x: 1500, y: 0, w: 60, h: 120 }], 450);
     expect(g).toHaveLength(2);
-    expect(g[0]).toEqual({ x: 0, y: 0, w: 120, h: 100 });
+    expect(g[0]).toEqual({ x: 0, y: 0, w: 120, h: 100 });    // two halves of a crowd side by side: one edit, even though their union is wide
+    expect(groupBoxes([{ x: 0, y: 500, w: 900, h: 400 }, { x: 950, y: 520, w: 900, h: 380 }], 450)).toHaveLength(1);
   });
 });

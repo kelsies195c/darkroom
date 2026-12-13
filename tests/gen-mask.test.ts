@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bbox, composite, coverage, cropFor, cutImg, cutMask, emptyMask, feather, fillSize, grow, raiseAbove, resampleMask, type Mask } from "@/gen/mask";
+import { bbox, composite, coverage, cropFor, cutImg, cutMask, dropStray, emptyMask, feather, fillSize, grow, raiseAbove, resampleMask, type Mask } from "@/gen/mask";
 import { blobs, canonical, describe as describeFound, refine, union } from "@/gen/segments";
 import { batch, encode, makeTokenizer } from "@/gen/clipBpe";
 
@@ -144,5 +144,16 @@ describe("word masks", () => {
     expect(up.data[16 * 10 + 4]).toBe(255); // the table itself
     expect(up.data[19 * 10 + 4]).toBe(0); // below it
     expect(up.data[10 * 10 + 1]).toBe(0); // not beside it
+  });
+
+  it("drops a traced island the word model doesn't back (a quarry read as sky), keeps the rest", () => {
+    const m = emptyMask(20, 20);
+    for (let i = 0; i < 20 * 8; i++) m.data[i] = 255; // the sky, rows 0-7
+    for (let y = 14; y < 16; y++) for (let x = 10; x < 13; x++) m.data[y * 20 + x] = 255; // an island on the hill
+    const prob = emptyMask(10, 10);
+    for (let i = 0; i < 10 * 5; i++) prob.data[i] = 200; // the word model: sky up top only
+    const out = dropStray(m, prob, 60);
+    expect(out.data[3 * 20 + 5]).toBe(255);
+    expect(out.data[15 * 20 + 11]).toBe(0);
   });
 });

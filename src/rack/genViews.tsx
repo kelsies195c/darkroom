@@ -294,7 +294,7 @@ export function ReplayNoteView() {
     return (
       <p className="where ctl" style={style}>
         <span className="where-dot" aria-hidden />
-        Fills run on your local GPU. Removal runs in the browser. Nothing is uploaded.
+        {snap.endpoint?.local ? "Fills and removals run on your local GPU." : "Fills run on your local GPU. Removal runs in the browser."} Nothing is uploaded.
       </p>
     );
   // removals only: each layer's own status line already says "On your device · 0 uploads"

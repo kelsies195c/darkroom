@@ -4,7 +4,7 @@
 
 import type { Img } from "@/engine/cpu";
 import { cacheKey, getLayer, putLayer, type LayerSource, type Stored } from "./cache";
-import { bbox, composite, cropFor, cutImg, cutMask, feather, fillSize, grow, raiseAbove, resampleMask, type Mask } from "./mask";
+import { bbox, composite, cropFor, cutImg, cutMask, feather, fillSize, grow, dropStray, raiseAbove, resampleMask, type Mask } from "./mask";
 import { blobs, canonical, describe, parseMask, refine, SCAN, union, type Found } from "./segments";
 
 export type GenKind = "remove" | "fill";
@@ -44,7 +44,7 @@ export const MODEL_LABEL = "FLUX.2 klein 4B";
 
 /** what made a result, in its cache key: change one when its pipeline changes, so old results don't come back */
 export const KEY_MODEL = {
-  fill: "flux2-klein-4b-q4/768-1024/sam/v2",
+  fill: "flux2-klein-4b-q4/768-1024/sam/v3",
   removeLocal: "flux2-klein-4b-q4/remove/v1",
   removeDevice: "migan-v2/r2",
 } as const;
@@ -293,9 +293,11 @@ export class GenManager {
     const soft = resampleMask(union(list, f.prob.w, f.prob.h), base.w, base.h);
     if (spec.kind === "fill") {
       // a fill replaces a region (a sky): SlimSAM traces each area's exact outline; without it, snap CLIPSeg's soft
-      // mask to the photo's edges
+      // mask to the photo's edges. SAM's islands the word model doesn't back (a pale quarry on a hill read as "sky")
+      // are dropped, or the fill paints a dark cloud there.
       let r = await (await this.v())
         .samRefine(base, list, (t) => this.patch(spec.i, { progress: t }))
+        .then((m) => dropStray(m, f.prob, 60))
         .then((m) => (m.data.some((v) => v) ? m : null))
         .catch(() => null);
       if (!r) {
@@ -656,8 +658,9 @@ export class GenManager {
   }
 }
 
-/** merge boxes whose union stays small (at most `max` px on its long side), so nearby areas share one GPU edit */
-export function groupBoxes(boxes: { x: number; y: number; w: number; h: number }[], max: number) {
+/** merge boxes whose union stays small (at most `max` px on its long side), or that fill at least `dense` of their
+ *  union (a crowd split in two): nearby areas share one GPU edit; far-apart small ones keep their own close crop */
+export function groupBoxes(boxes: { x: number; y: number; w: number; h: number }[], max: number, dense = 0.35) {
   const out = boxes.map((b) => ({ ...b }));
   for (let merged = true; merged; ) {
     merged = false;
@@ -667,7 +670,7 @@ export function groupBoxes(boxes: { x: number; y: number; w: number; h: number }
         const y = Math.min(out[a].y, out[b].y);
         const w = Math.max(out[a].x + out[a].w, out[b].x + out[b].w) - x;
         const h = Math.max(out[a].y + out[a].h, out[b].y + out[b].h) - y;
-        if (Math.max(w, h) <= max) {
+        if (Math.max(w, h) <= max || (out[a].w * out[a].h + out[b].w * out[b].h) / (w * h) >= dense) {
           out[a] = { x, y, w, h };
           out.splice(b, 1);
           merged = true;
