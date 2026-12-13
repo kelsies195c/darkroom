@@ -2,6 +2,8 @@
 
 Ask for a look. Get the controls for it.
 
+**Try it live: [master.d1irw2e58xkecg.amplifyapp.com](https://master.d1irw2e58xkecg.amplifyapp.com)** (no GPU there: looks, masks and removal run live; fills on the samples are recorded).
+
 Darkroom is a photo editor in the browser. Drop in a photo and ask for a look in plain words: "make it look like a
 90s film photo", "cinematic and moody, teal shadows", "fix this dark, orange indoor shot". The photo changes at once,
 and a rack of controls built for that look slides in next to it: machined knobs, faders with painted tracks, a tone
@@ -14,9 +16,6 @@ text summary of it.
 
 More than knobs:
 
-- **Problem pins.** Darkroom reads the photo and pins what is wrong where it is: blown highlights, crushed shadows,
-  a tungsten cast, too dark, flat. Click a pin and only that fix is asked for. Every edited frame re-checks the pins,
-  so one turns green the moment the knob you are turning fixes it.
 - **Scopes that are controls.** A section gets a live screen for what it moves: a 100% loupe for grain and
   sharpness, a vectorscope (before in grey, now in colour) for colour, a histogram for light. Drag the histogram's
   shadows, exposure or highlights zone and the knob bound to it turns with you.
@@ -37,7 +36,7 @@ More than knobs:
 
 ## Try it
 
-- **Live:** `https://darkroom.example.app` (placeholder until it is deployed)
+- **Live:** https://master.d1irw2e58xkecg.amplifyapp.com (Amplify, builds from `master`)
 - **Demo film (61 s):** `video/out/darkroom-demo.mp4`, beat list in [`video/FILM.md`](video/FILM.md)
 - **Locally:**
 
@@ -51,7 +50,7 @@ More than knobs:
   `scripts/dev.sh` does the same and loads the three variables from a file named by `DARKROOM_ENV` without printing
   them.
 
-Keys: hold `\` for the original, `Z` / `Shift+Z` undo and redo, `E` export, `/` the prompt, `P` the problem pins. Knobs take arrow keys,
+Keys: hold `\` for the original, `Z` / `Shift+Z` undo and redo, `E` export, `/` the prompt. Knobs take arrow keys,
 Page Up/Down, Home/End; double-click resets one to the look's starting value.
 
 ## How a rack is composed
@@ -125,8 +124,7 @@ photo ─▶ decode (EXIF orientation) ─▶ WebGL2 pipeline ◀── recipe  
   common binding slips, follow-up merging, replays.
 - **Looks** (`src/lib/presets.ts`): a saved look is the program with the user's values baked in, plus a thumbnail, in
   localStorage; export/import as a JSON file; batch output as a zip.
-- **Pins and scopes** (`src/engine/faults.ts`, `src/rack/scopes.tsx`): faults are measured on an 8×6 grid of the
-  untouched photo and re-measured on each edited frame. Which section shows which scope, and which knob a drag
+- **Scopes** (`src/rack/scopes.tsx`): which section shows which scope, and which knob a drag
   moves, comes from `stateTargets`: each $state is nudged once and the recipe parameters that change are recorded.
   A small bridge in the rack can set any $state from outside its control, so the knob turns with the drag.
 - **Share links** (`src/lib/share.ts`): `#look=` + deflate-raw + base64url of the baked program (about 800
@@ -144,7 +142,8 @@ photo ─▶ decode (EXIF orientation) ─▶ WebGL2 pipeline ◀── recipe  
 | Generative fill | your own GPU, through `scripts/gen-local.sh` | FLUX.2 [klein] 4B (Apache-2.0) |
 
 - **On the hosted demo**, removal and masks run live. Fills on the sample photos replay results recorded on a local GPU
-  with the same model, and they are labelled as recorded.
+  with the same model, and they are labelled as recorded. Asked for a new fill there, the model builds the look part
+  and says in one line that fills need a local GPU.
 - **To fill your own photos, and remove with FLUX:**
   1. Run `scripts/gen-local.sh` once its weights are in place.
   2. Start Darkroom with `DARKROOM_GEN_URL=http://127.0.0.1:7861`.
@@ -164,8 +163,7 @@ is connected) sends a crop around the area to your own local GPU endpoint, nowhe
 
 `npm test`: 102 vitest tests (30 of them need the headless browser). Every op's shader is compared with its CPU reference on small images in headless Chromium
 (set `DARKROOM_PLAYWRIGHT` to a Playwright module path; skipped otherwise), plus the guard, the self-heal, the
-prompt being up to date, a preset round trip with 0 model calls, a follow-up edit, the rate limiter, the problem
-pins (found where they are, cleared when fixed, no false cast on a blue sky), share links, the $state map, and the
+prompt being up to date, a preset round trip with 0 model calls, a follow-up edit, the rate limiter, share links, the $state map, and the
 content edits: mask grow/feather/blend against CPU references, `on <surface>` masks, the 768 → 1024 px crop sizes,
 the crop round trip, CLIPSeg's tokenizer, the `gen` op guard, the versioned cache key, removal routing (GPU or
 device), saved looks without gen layers, the local endpoint client with a mocked fetch (no network), and the recorded

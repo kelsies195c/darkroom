@@ -14,7 +14,7 @@ Darkroom, Burn The Chat buildathon (OpenUI), Application track. Everything below
 | 5. Design, motion, mobile, a11y | done | Darkroom identity (warm photo-paper surfaces, safelight red, Bricolage Grotesque + IBM Plex, Roll the film-canister mascot reacting to the studio's state), dark machined knobs and scopes, staggered entrance, knob sweeps, before/after wipe, developing reveal, reduced motion respected; bottom sheet at 390 px, looks drawer below 1180 px; keyboard (`\`, Z, Shift+Z, E, /, knob keys), ARIA on every control; text contrast AA. |
 | 6. End to end, polish | done | `scripts/e2e.cjs`: 22 checks pass, four polish passes (see `docs/REVIEW.md`). |
 | 7. Demo film | done | `video/out/darkroom-demo.mp4`, 61.9 s, two review passes plus a fix render. |
-| 7b. Pins, scopes, drags, links | done | Problem pins on the photo (re-checked per frame), section scopes (loupe, vectorscope, draggable histogram), the blur focus as a puck on the photo, share links. |
+| 7b. Scopes, drags, links | done | Section scopes (loupe, vectorscope, draggable histogram), the blur focus as a puck on the photo, share links. |
 | 8. Docs | done | `README.md`, this file, `NOTES.md` (decisions), `docs/REVIEW.md`, `CREDITS.md`. |
 
 ## Tests
@@ -157,21 +157,23 @@ PLAYWRIGHT_MODULE=<path> DARKROOM_URL=<url> node scripts/e2e-gen.cjs
 PLAYWRIGHT_MODULE=<path> DARKROOM_URL=<url> node scripts/record-fills.cjs   # server with DARKROOM_GEN_URL
 ```
 
+**Live:** https://master.d1irw2e58xkecg.amplifyapp.com (Amplify, auto-builds from `master`; no GPU there, so live looks, masks and removal; fills on the samples are recorded, and a typed fill gets the look plus one line that fills need a local GPU).
+
 **Film v3 (current)**
 
-- **File:** `video/out/darkroom-demo-v3.mp4` (not in git). 55.8 s, 1920×1080, 30 fps, -16.0 LUFS, peak -1.5 dBFS.
+- **File:** `video/out/darkroom-demo-v3.mp4` (not in git). 62.0 s, 1920×1080, 30 fps, -16.0 LUFS, peak -1.5 dBFS.
 - **Why:** v2 read like an ordinary AI photo editor. v3 opens on the model writing the interface.
 - **Beats:**
-  - hook ("Ask for a look. Get the controls for it.");
+  - hook: cold open on the brightened photo, close up, then the ask ("Ask for a look. Get the controls for it.");
   - card "The model writes the interface.";
   - split screen: the OpenUI Lang streaming in next to the rack it builds, with three line ↔ control pairs ringed;
   - card "Same photo. Three asks, three tools.";
-  - one street photo three times: 90s film (knobs, curve), remove the tourists (chips, brush, wipe; local GPU), sunset
+  - one street photo, one ask at a time at full app size with a push in on each rack, then all three side by side: 90s film (knobs, curve), remove the tourists (chips, brush, wipe; local GPU), sunset
     sky (area chip, Reroll, versions; local GPU);
   - live follow-up "add a vignette I can control" adds a Vignette knob;
   - save + batch;
   - end card (no placeholder URL).
-- **Details:** `video/FILM.md`. Stills: `video/out/stills/v3-*.jpg`. v1 and v2 are untouched.
+- **Details:** `video/FILM.md`. Stills: `video/out/stills/v3-*.jpg`. v1 and v2 are untouched; the previous v3 cut is kept locally as `darkroom-demo-v3-prev.mp4`.
 - **Rebuild:** `FILM=v3 RENDER_MEM=5G RENDER_LOCK=<lock> ./render.sh` (three side-by-side clips need more than 3 GB).
 - **Not done:** hovering a control doesn't yet highlight its lines in the Program tab. It was left out for time.
 

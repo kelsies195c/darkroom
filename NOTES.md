@@ -84,12 +84,9 @@ Decisions made while building, and why. Things that could not be done are at the
   film canister because the brand is film; its moods are tied to real state (busy = a request or stream is running,
   oops = an error is on screen, happy = for 2.6 s after a look lands).
 
-## Pins, scopes, drags, links (ideas taken from RackSmith's fault pins, module scopes, two-way drags and share hash)
-- Pins are measured, not guessed by the model: an 8×6 grid of the untouched photo. A colour cast is only pinned on
-  the warm (tungsten) side and only when 60% of the frame's non-vivid mid-tones lean the same way: on the samples a
-  frame-wide blue or green lean was always sea, sky or lawn, and a pin there would be wrong.
-- Clicking a pin sends its fix as an ordinary ask or follow-up (one model call). A pin's state comes from the edited
-  frame, so it can also go green from a knob turn alone.
+## Scopes, drags, links (ideas taken from RackSmith's module scopes, two-way drags and share hash)
+- Problem pins ("Too dark", "Orange cast" on the photo) were built here and later removed: they read as warnings on
+  someone's photo, and Roll now just asks how it should feel.
 - One scope per kind per rack (first section to ask gets it), and none while streaming. A section with a Curve or a
   Histogram already has a screen and gets no tone scope.
 - The rack's controls are not the only writers of $state: a bridge (react-lang's useStateField with a synthetic
@@ -105,7 +102,6 @@ Decisions made while building, and why. Things that could not be done are at the
   film edge print use Plex Mono, as edge printing on film is.
 - Section heads are now larger and darker than control labels (the hierarchy was inverted).
 - The footer's "no model calls" note went: the calls counter in the top bar already says it, and the note wrapped.
-- On a phone the edge print drops the history label when the pins toggle is shown, instead of colliding with it.
 
 ## The darkroom, all the way through (from docs/ux/polish.md: one idea everywhere, colours with one job each)
 - While the model works the print sits under the safelight (a red multiply wash). When a look lands, a fresh sheet
