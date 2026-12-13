@@ -1,9 +1,10 @@
-// The generative layers of the open photo: resolves each gen op's mask, runs it (removal on the device, fill on the
-// server), caches the result, and composites all layers into the source the look renders on. One edit at a time.
+// The generative layers of the open photo: resolves each gen op's mask, runs it (removal on the device, or on the local
+// GPU when one is connected; fill on the local GPU), caches the result, and composites all layers into the source the
+// look renders on. One edit at a time.
 
 import type { Img } from "@/engine/cpu";
 import { cacheKey, getLayer, putLayer, type LayerSource, type Stored } from "./cache";
-import { bbox, colorMatch, composite, cropFor, cutImg, cutMask, feather, grow, resampleMask, seamWeight, type Mask } from "./mask";
+import { bbox, composite, cropFor, cutImg, cutMask, feather, fillSize, grow, raiseAbove, resampleMask, type Mask } from "./mask";
 import { blobs, canonical, describe, parseMask, refine, SCAN, union, type Found } from "./segments";
 
 export type GenKind = "remove" | "fill";
@@ -41,6 +42,29 @@ export type Recorded = { sample: string; mask: string; prompt: string; seed: num
 
 export const MODEL_LABEL = "FLUX.2 klein 4B";
 
+/** what made a result, in its cache key: change one when its pipeline changes, so old results don't come back */
+export const KEY_MODEL = {
+  fill: "flux2-klein-4b-q4/768-1024/sam/v2",
+  removeLocal: "flux2-klein-4b-q4/remove/v1",
+  removeDevice: "migan-v2/r2",
+} as const;
+
+/** where a removal runs: on the local GPU when one is connected, else in the browser */
+export function removalRoute(endpoint: Endpoint | null): "local" | "device" {
+  return endpoint?.local ? "local" : "device";
+}
+
+/** is a local GPU endpoint connected (GET /api/gen); anything else counts as no */
+export async function fetchEndpoint(fetcher: typeof fetch = fetch): Promise<Endpoint> {
+  try {
+    const r = await fetcher("/api/gen");
+    const j = r.ok ? ((await r.json()) as Partial<Endpoint>) : null;
+    return { local: !!j?.local, model: j?.model ?? MODEL_LABEL };
+  } catch {
+    return { local: false, model: MODEL_LABEL };
+  }
+}
+
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
 
 /** the instruction the image model gets for one area of the crop */
@@ -49,7 +73,16 @@ export function editPrompt(kind: GenKind, mask: string, prompt: string): string 
   const p = prompt.replace(/\.$/, "");
   if (what === "all" || what === "selection" || !what) return `${p}. Keep the composition, framing, perspective and subjects the same. Photorealistic.`;
   if (invert) return `Edit this photo: keep the ${what} exactly as it is and change everything around it to ${p}. Same framing and perspective. Photorealistic.`;
+  if (kind === "remove") return removePrompt(mask);
+  if (parseMask(mask).above) return `Edit this photo: on the ${what}, show ${p}. Keep everything else exactly the same, with the same framing and perspective. Photorealistic.`;
   return `Edit this photo: where the ${what} is, show ${p}. Keep everything that is not ${what} exactly the same, with the same framing and perspective. Photorealistic.`;
+}
+
+/** a removal on the local GPU: continue what is behind, add nothing */
+export function removePrompt(mask: string): string {
+  const word = canonical(mask);
+  const thing = word === "person" ? "people" : mask.replace(/\s+/g, " ").trim().toLowerCase();
+  return `Edit this photo: remove the ${thing} completely. Where they were, continue the background that is around them (the same ground, road, walls, floor and light), as if they had never been there. Do not add any new object, person, sign, box or shadow. Keep everything else exactly the same, with the same framing and perspective. Photorealistic.`;
 }
 
 async function toPng(img: Img): Promise<Blob> {
@@ -154,10 +187,19 @@ export class GenManager {
   }
 
   async refreshEndpoint() {
-    try {
-      this.snap = { ...this.snap, endpoint: (await (await fetch("/api/gen")).json()) as Endpoint };
-      this.emit();
-    } catch {}
+    this.endpointP = fetchEndpoint();
+    this.snap = { ...this.snap, endpoint: await this.endpointP };
+    this.emit();
+  }
+  private endpointP: Promise<Endpoint> | null = null;
+  private endpoint(): Promise<Endpoint> {
+    if (!this.endpointP) void this.refreshEndpoint();
+    return this.endpointP!;
+  }
+  /** the cache key's model part for a spec, given where it runs */
+  private async keyModel(kind: GenKind): Promise<string> {
+    if (kind === "fill") return KEY_MODEL.fill;
+    return removalRoute(await this.endpoint()) === "local" ? KEY_MODEL.removeLocal : KEY_MODEL.removeDevice;
   }
 
   /** every recipe evaluation: the gen ops as they are now */
@@ -183,7 +225,7 @@ export class GenManager {
     }
     for (const i of [...this.state.keys()]) if (!specs.some((s) => s.i === i)) this.state.delete(i);
     if (!specs.length || recomposite || specs.length !== prev.size) this.compose();
-    if (specs.some((s) => s.kind === "fill") && !this.snap.endpoint) void this.refreshEndpoint();
+    if (specs.length && !this.endpointP) void this.refreshEndpoint();
     this.emit();
   }
 
@@ -225,7 +267,7 @@ export class GenManager {
   private async resolveMask(spec: LayerSpec, base: Img): Promise<Mask | string> {
     const brush = this.brushes.get(spec.i);
     if (brush) return brush;
-    const { word, invert } = parseMask(spec.mask);
+    const { word, invert, above } = parseMask(spec.mask);
     if (word === "all") return { w: base.w, h: base.h, data: new Uint8Array(base.w * base.h).fill(255) };
     if (word === "selection" || !word) return "selection";
     // a removal looks closely (small, distant things); a fill's area is usually large (a sky, a table)
@@ -250,11 +292,20 @@ export class GenManager {
     if (!list.length) return f.blobs.length ? "none-picked" : `no-${word}`;
     const soft = resampleMask(union(list, f.prob.w, f.prob.h), base.w, base.h);
     if (spec.kind === "fill") {
-      // a fill replaces a region (a sky): snap the soft mask to the photo's edges
-      const r = refine(soft, base, Math.max(4, Math.round(base.w / 256)), 0.003);
-      for (let i = 0; i < r.data.length; i++) r.data[i] = r.data[i] >= 110 ? 255 : r.data[i] < 40 ? 0 : r.data[i];
+      // a fill replaces a region (a sky): SlimSAM traces each area's exact outline; without it, snap CLIPSeg's soft
+      // mask to the photo's edges
+      let r = await (await this.v())
+        .samRefine(base, list, (t) => this.patch(spec.i, { progress: t }))
+        .then((m) => (m.data.some((v) => v) ? m : null))
+        .catch(() => null);
+      if (!r) {
+        r = refine(soft, base, Math.max(4, Math.round(base.w / 256)), 0.003);
+        for (let i = 0; i < r.data.length; i++) r.data[i] = r.data[i] >= 110 ? 255 : r.data[i] < 40 ? 0 : r.data[i];
+      }
       // reach a few px past the edge, so no ring of the old background (grass, hedge) stays around the subject
       const reach = Math.max(2, Math.round(base.w / 400));
+      // something put on a surface stands on it and rises above it: the surface and the space above it
+      if (above) return raiseAbove(grow(r, reach), Math.round(base.h * 0.3));
       if (!invert) return grow(r, reach);
       const keep = grow(r, -reach);
       for (let i = 0; i < keep.data.length; i++) keep.data[i] = 255 - keep.data[i];
@@ -308,7 +359,7 @@ export class GenManager {
     const t0 = performance.now();
     this.patch(spec.i, { status: "working", error: null, progress: spec.kind === "remove" ? "Finding it…" : "Finding the area…" });
     try {
-      const model = spec.kind === "remove" ? "migan-v2" : MODEL_LABEL;
+      const model = await this.keyModel(spec.kind);
       const key = await cacheKey({ photo: this.photo.hash, kind: spec.kind, mask: this.maskKey(spec.i, spec), prompt: spec.prompt, seed: spec.seed, model });
       let done = this.results.get(key) ?? null;
       if (!done) {
@@ -341,9 +392,17 @@ export class GenManager {
           this.patch(spec.i, { status: "needs-selection", progress: null, error: "The area is empty. Paint over what to change." });
           return;
         }
-        done = spec.kind === "remove" ? await this.remove(spec, base, mask, box, key) : await this.fill(spec, base, mask, box, key);
+        if (spec.kind === "fill") done = await this.fill(spec, base, mask, box, key);
+        else if (model === KEY_MODEL.removeLocal) {
+          done = await this.removeOnGpu(spec, base, mask, box, key);
+          // the GPU went away: remove it on the device instead (its own cache key)
+          if (!done && gen === this.gen) {
+            const k2 = await cacheKey({ photo: this.photo.hash, kind: spec.kind, mask: this.maskKey(spec.i, spec), prompt: spec.prompt, seed: spec.seed, model: KEY_MODEL.removeDevice });
+            done = await this.remove(spec, base, mask, box, k2);
+          }
+        } else done = await this.remove(spec, base, mask, box, key);
         if (!done) return;
-        void putLayer(key, { rect: done.rect, patch: done.patch, mask: done.mask, source: done.source, ms: done.ms, model: done.model });
+        void putLayer(done.key, { rect: done.rect, patch: done.patch, mask: done.mask, source: done.source, ms: done.ms, model: done.model });
       }
       if (gen !== this.gen) return;
       // from the cache: the area chips still come from this photo's scan, when there is one
@@ -352,7 +411,7 @@ export class GenManager {
       const picked = this.picks.get(spec.i);
       if (scanned && !this.state.get(spec.i)?.chips.length) this.patch(spec.i, { chips: scanned.blobs.map((b) => ({ id: b.id, word: b.word, area: b.area, picked: !picked || picked.has(b.id) })) });
       done.spec ??= { kind: spec.kind, mask: spec.mask, prompt: spec.prompt, seed: spec.seed };
-      this.results.set(key, done);
+      this.results.set(done.key, done);
       this.patch(spec.i, { status: "done", progress: null, source: done.source, ms: done.ms || Math.round(performance.now() - t0), thumb: await thumbOf(base, done) });
       this.compose();
       // a result from the cache on a fresh page has no scan yet: find the areas afterwards, so the chips are there
@@ -397,37 +456,76 @@ export class GenManager {
     return { key, rect, patch: cutImg(work, rect, pw, ph), mask: cutMask(edge, rect, pw, ph), source: "device", ms: Math.round(performance.now() - t0), model: "migan-v2" };
   }
 
-  private async fill(spec: LayerSpec, base: Img, mask: Mask, box: NonNullable<ReturnType<typeof bbox>>, key: string): Promise<Done | null> {
-    const whole = canonical(spec.mask) === "all";
-    const crop = whole ? cropFor(null, base.w, base.h) : cropFor(box, base.w, base.h, 0.35);
-    const img = cutImg(base, crop.rect, crop.outW, crop.outH);
-    this.patch(spec.i, { progress: "Painting it on the local GPU…" });
+  /** one image edit on the local GPU: the crop, the instruction, the size; null when no endpoint is connected */
+  private async edit(img: Img, prompt: string, seed: number): Promise<{ raw: Img; ms: number } | null> {
     const fd = new FormData();
     fd.append("image", await toPng(img), "crop.png");
-    fd.append("prompt", editPrompt(spec.kind, spec.mask, spec.prompt));
-    fd.append("seed", String(spec.seed));
-    // 1.5× the crop, at most 768 px: about 6 s on an 8 GB GPU (1024 px needs ~7 GB of VRAM and 12 s)
-    const k = Math.min(1.5, 768 / Math.max(crop.outW, crop.outH));
-    const up = (v: number) => Math.round((v * k) / 16) * 16;
-    fd.append("width", String(up(crop.outW)));
-    fd.append("height", String(up(crop.outH)));
+    fd.append("prompt", prompt);
+    fd.append("seed", String(seed));
+    // 1.5× the crop, at most 1024 px: about 10–12 s on an 8 GB GPU (768 px looked soft)
+    const out = fillSize(img.w, img.h);
+    fd.append("width", String(out.w));
+    fd.append("height", String(out.h));
     const res = await fetch("/api/gen", { method: "POST", body: fd });
     if (!res.ok) {
       const j = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
       if (j.code === "no-endpoint") {
+        this.endpointP = Promise.resolve({ local: false, model: MODEL_LABEL });
         this.snap = { ...this.snap, endpoint: { local: false, model: MODEL_LABEL } };
-        this.patch(spec.i, { status: "needs-endpoint", progress: null, error: j.error ?? null });
         return null;
       }
       throw new Error(j.error || `The local image model failed (${res.status}).`);
     }
-    const ms = Number(res.headers.get("X-Gen-Ms")) || 0;
-    const raw = await fromBlob(await res.blob());
-    // compare at the result's size: the original crop and the mask, scaled up to it
-    const origUp = cutImg(base, crop.rect, raw.w, raw.h);
-    const m = cutMask(mask, crop.rect, raw.w, raw.h);
-    const patch = colorMatch(raw, origUp, grow(m, Math.round(raw.w / 64)), seamWeight(m, Math.round(raw.w / 64)));
-    return { key, rect: crop.rect, patch, mask: whole ? m : feather(m, Math.max(2, Math.round(raw.w / 200))), source: "local", ms, model: MODEL_LABEL };
+    return { raw: await fromBlob(await res.blob()), ms: Number(res.headers.get("X-Gen-Ms")) || 0 };
+  }
+
+  /** removal on the local GPU: FLUX.2 klein repaints each group of nearby areas on its own crop (≤ 768 px), asked to
+   *  continue the background and add nothing; only the masked pixels are kept */
+  private async removeOnGpu(spec: LayerSpec, base: Img, mask: Mask, box: NonNullable<ReturnType<typeof bbox>>, key: string): Promise<Done | null> {
+    const t0 = performance.now();
+    const work: Img = { w: base.w, h: base.h, data: new Uint8ClampedArray(base.data) };
+    const s = Math.min(1, 512 / Math.max(base.w, base.h));
+    const parts = blobs(resampleMask(mask, Math.max(1, Math.round(base.w * s)), Math.max(1, Math.round(base.h * s))), "area", 128, 0).slice(0, 16);
+    const groups = groupBoxes(
+      parts.map((p) => ({ x: p.box.x * base.w, y: p.box.y * base.h, w: p.box.w * base.w, h: p.box.h * base.h })),
+      768 / 1.7,
+    );
+    let ms = 0;
+    for (let k = 0; k < groups.length; k++) {
+      const crop = cropFor(groups[k], base.w, base.h, 0.35, 768, 384);
+      const img = cutImg(work, crop.rect, crop.outW, crop.outH);
+      this.patch(spec.i, { progress: groups.length > 1 ? `Removing it on the local GPU (${k + 1}/${groups.length})…` : "Removing it on the local GPU…" });
+      const r = await this.edit(img, removePrompt(spec.mask), spec.seed);
+      if (!r) return null;
+      ms += r.ms;
+      const hole = cutMask(mask, crop.rect, r.raw.w, r.raw.h);
+      for (let i = 0; i < hole.data.length; i++) hole.data[i] = hole.data[i] >= 128 ? 255 : 0;
+      composite(work, r.raw, feather(grow(hole, 2), 4), crop.rect, 1);
+    }
+    const pad = 8;
+    const x0 = Math.max(0, box.x - pad);
+    const y0 = Math.max(0, box.y - pad);
+    const x1 = Math.min(base.w, box.x + box.w + pad);
+    const y1 = Math.min(base.h, box.y + box.h + pad);
+    const rect = { x: x0 / base.w, y: y0 / base.h, w: (x1 - x0) / base.w, h: (y1 - y0) / base.h };
+    const edge = feather(grow(mask, 3), 6);
+    return { key, rect, patch: cutImg(work, rect, x1 - x0, y1 - y0), mask: cutMask(edge, rect, x1 - x0, y1 - y0), source: "local", ms: ms || Math.round(performance.now() - t0), model: MODEL_LABEL };
+  }
+
+  private async fill(spec: LayerSpec, base: Img, mask: Mask, box: NonNullable<ReturnType<typeof bbox>>, key: string): Promise<Done | null> {
+    const whole = canonical(spec.mask) === "all";
+    const crop = whole ? cropFor(null, base.w, base.h, 0.35, 768) : cropFor(box, base.w, base.h, 0.35, 768);
+    const img = cutImg(base, crop.rect, crop.outW, crop.outH);
+    this.patch(spec.i, { progress: "Painting it on the local GPU…" });
+    const r = await this.edit(img, editPrompt(spec.kind, spec.mask, spec.prompt), spec.seed);
+    if (!r) {
+      this.patch(spec.i, { status: "needs-endpoint", progress: null });
+      return null;
+    }
+    // the model's pixels as they are, only inside the mask: a colour pull toward the old pixels at the seam drew the
+    // old sky or grass back in as a halo, and with SAM's exact edges there is no gap to hide
+    const m = cutMask(mask, crop.rect, r.raw.w, r.raw.h);
+    return { key, rect: crop.rect, patch: r.raw, mask: whole ? m : feather(m, Math.max(2, Math.round(r.raw.w / 200))), source: "local", ms: r.ms, model: MODEL_LABEL };
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -459,9 +557,14 @@ export class GenManager {
     void Promise.all(
       this.specs.map(async (s) => {
         if (!this.photo) return;
-        const model = s.kind === "remove" ? "migan-v2" : MODEL_LABEL;
-        const key = await cacheKey({ photo: this.photo.hash, kind: s.kind, mask: this.maskKey(s.i, s), prompt: s.prompt, seed: s.seed, model });
-        if (this.results.has(key)) this.doneKeys.set(s.i, key);
+        // a removal that fell back to the device has the device's key
+        for (const model of s.kind === "fill" ? [KEY_MODEL.fill] : [await this.keyModel(s.kind), KEY_MODEL.removeDevice]) {
+          const key = await cacheKey({ photo: this.photo.hash, kind: s.kind, mask: this.maskKey(s.i, s), prompt: s.prompt, seed: s.seed, model });
+          if (this.results.has(key)) {
+            this.doneKeys.set(s.i, key);
+            break;
+          }
+        }
       }),
     ).then(() => {
       if (n !== this.composeN) return;
@@ -513,8 +616,7 @@ export class GenManager {
       const spec = { ...st.spec, seed };
       const base = this.deps.base();
       if (!base || !this.photo) return;
-      const model = spec.kind === "remove" ? "migan-v2" : MODEL_LABEL;
-      const key = await cacheKey({ photo: this.photo.hash, kind: spec.kind, mask: this.maskKey(i, spec), prompt: spec.prompt, seed, model });
+      const key = await cacheKey({ photo: this.photo.hash, kind: spec.kind, mask: this.maskKey(i, spec), prompt: spec.prompt, seed, model: await this.keyModel(spec.kind) });
       let d = this.results.get(key) ?? null;
       try {
         if (!d) {
@@ -552,4 +654,25 @@ export class GenManager {
       }
     }
   }
+}
+
+/** merge boxes whose union stays small (at most `max` px on its long side), so nearby areas share one GPU edit */
+export function groupBoxes(boxes: { x: number; y: number; w: number; h: number }[], max: number) {
+  const out = boxes.map((b) => ({ ...b }));
+  for (let merged = true; merged; ) {
+    merged = false;
+    for (let a = 0; a < out.length && !merged; a++)
+      for (let b = a + 1; b < out.length && !merged; b++) {
+        const x = Math.min(out[a].x, out[b].x);
+        const y = Math.min(out[a].y, out[b].y);
+        const w = Math.max(out[a].x + out[a].w, out[b].x + out[b].w) - x;
+        const h = Math.max(out[a].y + out[a].h, out[b].y + out[b].h) - y;
+        if (Math.max(w, h) <= max) {
+          out[a] = { x, y, w, h };
+          out.splice(b, 1);
+          merged = true;
+        }
+      }
+  }
+  return out;
 }

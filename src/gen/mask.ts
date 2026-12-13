@@ -145,6 +145,26 @@ export function cropFor(box: { x: number; y: number; w: number; h: number } | nu
   return { rect: { x: x / W, y: y / H, w: w / W, h: h / H }, px: { x, y, w, h }, outW: r16(w * s), outH: r16(h * s) };
 }
 
+/** the mask plus the space above it, `d` px up from every masked pixel: room for something standing on a surface */
+export function raiseAbove(m: Mask, d: number): Mask {
+  const out = { w: m.w, h: m.h, data: new Uint8Array(m.data) };
+  for (let x = 0; x < m.w; x++) {
+    let top = -1;
+    for (let y = m.h - 1; y >= 0; y--) {
+      if (m.data[y * m.w + x] >= 128) top = y;
+      if (top >= 0 && top - y <= d) out.data[y * m.w + x] = 255;
+    }
+  }
+  return out;
+}
+
+/** the size a fill is asked for: 1.5× the crop, at most `max` px on the long side, in multiples of 16 */
+export function fillSize(w: number, h: number, max = 1024): { w: number; h: number } {
+  const k = Math.min(1.5, max / Math.max(w, h));
+  const up = (v: number) => Math.max(64, Math.round((v * k) / 16) * 16);
+  return { w: up(w), h: up(h) };
+}
+
 /** cut the crop out of a full image and scale it to (w, h) */
 export function cutImg(img: Img, r: Rect, w: number, h: number): Img {
   const out = new Uint8ClampedArray(w * h * 4);
@@ -161,58 +181,6 @@ export function cutMask(m: Mask, r: Rect, w: number, h: number): Mask {
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) out[y * w + x] = Math.round(bilinear(m.data, m.w, m.h, 1, 0, (r.x + ((x + 0.5) / w) * r.w) * m.w - 0.5, (r.y + ((y + 0.5) / h) * r.h) * m.h - 0.5));
   return { w, h, data: out };
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Colour matching at the seam: a generated patch can drift in exposure and white balance. Compare it with the
-// original where the mask is empty (both should show the same scene there) and correct each channel's mean and
-// spread before blending, so the edge disappears.
-
-export function colorMatch(patch: Img, orig: Img, mask: Mask, weight?: Mask): Img {
-  // all three are the same size (the crop)
-  const s = [0, 0, 0, 0, 0, 0];
-  const q = [0, 0, 0, 0, 0, 0];
-  let n = 0;
-  for (let i = 0; i < mask.data.length; i++) {
-    if (mask.data[i] > 8) continue;
-    for (let c = 0; c < 3; c++) {
-      const a = patch.data[i * 4 + c];
-      const b = orig.data[i * 4 + c];
-      s[c] += a;
-      q[c] += a * a;
-      s[c + 3] += b;
-      q[c + 3] += b * b;
-    }
-    n++;
-  }
-  if (n < 64) return patch;
-  const gain = [0, 0, 0];
-  const off = [0, 0, 0];
-  for (let c = 0; c < 3; c++) {
-    const ma = s[c] / n;
-    const mb = s[c + 3] / n;
-    const sa = Math.sqrt(Math.max(1, q[c] / n - ma * ma));
-    const sb = Math.sqrt(Math.max(1, q[c + 3] / n - mb * mb));
-    // a gentle correction: the spread can't swing by more than ×1.5 either way
-    gain[c] = Math.min(1.5, Math.max(1 / 1.5, sb / sa));
-    off[c] = mb - ma * gain[c];
-  }
-  const out = new Uint8ClampedArray(patch.data.length);
-  for (let i = 0; i < patch.data.length; i += 4) {
-    const k = weight ? weight.data[i >> 2] / 255 : 1;
-    for (let c = 0; c < 3; c++) out[i + c] = patch.data[i + c] + (patch.data[i + c] * gain[c] + off[c] - patch.data[i + c]) * k;
-    out[i + 3] = 255;
-  }
-  return { w: patch.w, h: patch.h, data: out };
-}
-
-/** where a seam correction applies: fully at and outside the mask's edge, fading to nothing `r` px inside it (so a
- *  new sunset keeps its colours and only its border meets the photo's light) */
-export function seamWeight(mask: Mask, r: number): Mask {
-  const inner = feather(grow(mask, -r), r);
-  const data = new Uint8Array(mask.data.length);
-  for (let i = 0; i < data.length; i++) data[i] = 255 - inner.data[i];
-  return { w: mask.w, h: mask.h, data };
 }
 
 /**

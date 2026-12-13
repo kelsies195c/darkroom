@@ -39,10 +39,14 @@ export function canonical(word: string): string {
   return w;
 }
 
-/** a gen op's mask: a word, or everything but a word ("not dog", "behind the dog", "background of the dog") */
-export function parseMask(mask: string): { word: string; invert: boolean } {
+/** a gen op's mask: a word, everything but a word ("not dog", "behind the dog", "background of the dog"), or a surface
+ *  and the space above it, for putting something on it ("on table": the vase stands on the table and rises above it) */
+export function parseMask(mask: string): { word: string; invert: boolean; above: boolean } {
   const m = /^\s*(?:not|everything but|all but|except|everything except|behind|background of|background behind)\s+(.+)$/i.exec(mask);
-  return m ? { word: canonical(m[1]), invert: true } : { word: canonical(mask), invert: false };
+  if (m) return { word: canonical(m[1]), invert: true, above: false };
+  const on = /^\s*(?:on top of|on|onto|upon)\s+(.+)$/i.exec(mask);
+  if (on) return { word: canonical(on[1]), invert: false, above: true };
+  return { word: canonical(mask), invert: false, above: false };
 }
 
 const sigmoid = (x: number) => 1 / (1 + Math.exp(-x));

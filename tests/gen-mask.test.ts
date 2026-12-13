@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bbox, colorMatch, composite, coverage, cropFor, cutImg, cutMask, emptyMask, feather, grow, resampleMask, seamWeight, type Mask } from "@/gen/mask";
+import { bbox, composite, coverage, cropFor, cutImg, cutMask, emptyMask, feather, fillSize, grow, raiseAbove, resampleMask, type Mask } from "@/gen/mask";
 import { blobs, canonical, describe as describeFound, refine, union } from "@/gen/segments";
 import { batch, encode, makeTokenizer } from "@/gen/clipBpe";
 
@@ -35,6 +35,15 @@ describe("mask operations", () => {
 });
 
 describe("crop, pad, scale round trip", () => {
+  it("a fill crops up to 768 px and asks for up to 1024 px, in multiples of 16", () => {
+    const c = cropFor({ x: 1000, y: 200, w: 900, h: 500 }, 2000, 1228, 0.35, 768);
+    expect(Math.max(c.outW, c.outH)).toBe(768);
+    const o = fillSize(c.outW, c.outH);
+    expect(Math.max(o.w, o.h)).toBe(1024);
+    expect(o.w % 16 + (o.h % 16)).toBe(0);
+    // a small crop is asked for at 1.5×, not blown up to 1024
+    expect(fillSize(320, 240)).toEqual({ w: 480, h: 368 });
+  });
   it("pads the mask box, fits under 512 px, sizes in multiples of 16", () => {
     const c = cropFor({ x: 1000, y: 600, w: 300, h: 200 }, 4000, 3000);
     expect(c.outW).toBeLessThanOrEqual(496);
@@ -80,12 +89,14 @@ describe("blend", () => {
       if (m.data[i] === 0) expect(base.data[i * 4]).toBe(before[i * 4]);
     }
   });
-  it("colour-matches a drifted patch to the original around the hole", () => {
-    const orig = img(40, 40, (x) => [100 + x, 120, 140]);
-    const drift = img(40, 40, (x) => [(100 + x) * 1.2 + 15, 120 + 30, 140 - 20]);
-    const hole = square(40, 40, 15, 15, 10);
-    const fixed = colorMatch(drift, orig, hole);
-    for (const i of [0, 39, 800, 1599]) for (let c = 0; c < 3; c++) expect(Math.abs(fixed.data[i * 4 + c] - orig.data[i * 4 + c])).toBeLessThanOrEqual(2);
+  it("a fill's pixels go in as the model made them: no colour pull toward the old pixels at the seam", () => {
+    // the old halo: a seam correction dragged the old bright sky back into the new dark one along the edge
+    const base = img(40, 40, () => [230, 230, 240]);
+    const storm = img(40, 40, () => [30, 30, 40]);
+    const m = square(40, 40, 10, 10, 20);
+    composite(base, storm, feather(m, 2), { x: 0, y: 0, w: 1, h: 1 }, 1);
+    for (const [x, y] of [[12, 12], [20, 20], [27, 27]]) expect(base.data[(y * 40 + x) * 4]).toBeLessThanOrEqual(31);
+    expect(base.data[(2 * 40 + 2) * 4]).toBe(230);
   });
 });
 
@@ -124,17 +135,14 @@ describe("word masks", () => {
     expect(b.mask[0]).toEqual([1, 1, 1, 0]);
   });
 
-  it("seam correction fades from the mask's edge to nothing deep inside", () => {
-    const W = 200;
-    const m = { w: W, h: 1, data: new Uint8Array(W).map((_, x) => (x >= 60 && x < 140 ? 255 : 0)) };
-    const w = seamWeight(m, 8);
-    expect(w.data[30]).toBe(255); // outside
-    expect(w.data[61]).toBeGreaterThan(150); // at the edge
-    expect(w.data[100]).toBe(0); // deep inside: the new content keeps its colour
-    const patch = { w: W, h: 1, data: new Uint8ClampedArray(W * 4).map((_, i) => (i % 4 === 3 ? 255 : 200)) };
-    const orig = { w: W, h: 1, data: new Uint8ClampedArray(W * 4).map((_, i) => (i % 4 === 3 ? 255 : 100)) };
-    const out = colorMatch(patch, orig, m, w);
-    expect(out.data[100 * 4]).toBe(200);
-    expect(out.data[61 * 4]).toBeLessThan(170);
+  it("'on table' keeps the table and the space above it, for something standing on it", () => {
+    const t = emptyMask(10, 20);
+    for (let y = 14; y < 18; y++) for (let x = 3; x < 7; x++) t.data[y * 10 + x] = 255;
+    const up = raiseAbove(t, 6);
+    expect(up.data[8 * 10 + 4]).toBe(255); // 6 px above the top
+    expect(up.data[7 * 10 + 4]).toBe(0); // beyond that
+    expect(up.data[16 * 10 + 4]).toBe(255); // the table itself
+    expect(up.data[19 * 10 + 4]).toBe(0); // below it
+    expect(up.data[10 * 10 + 1]).toBe(0); // not beside it
   });
 });
