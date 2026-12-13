@@ -157,6 +157,24 @@ PLAYWRIGHT_MODULE=<path> DARKROOM_URL=<url> node scripts/e2e-gen.cjs
 PLAYWRIGHT_MODULE=<path> DARKROOM_URL=<url> node scripts/record-fills.cjs   # server with DARKROOM_GEN_URL
 ```
 
+**Film v3 (current)**
+
+- **File:** `video/out/darkroom-demo-v3.mp4` (not in git). 55.8 s, 1920×1080, 30 fps, -16.0 LUFS, peak -1.5 dBFS.
+- **Why:** v2 read like an ordinary AI photo editor. v3 opens on the model writing the interface.
+- **Beats:**
+  - hook ("Ask for a look. Get the controls for it.");
+  - card "The model writes the interface.";
+  - split screen: the OpenUI Lang streaming in next to the rack it builds, with three line ↔ control pairs ringed;
+  - card "Same photo. Three asks, three tools.";
+  - one street photo three times: 90s film (knobs, curve), remove the tourists (chips, brush, wipe; local GPU), sunset
+    sky (area chip, Reroll, versions; local GPU);
+  - live follow-up "add a vignette I can control" adds a Vignette knob;
+  - save + batch;
+  - end card (no placeholder URL).
+- **Details:** `video/FILM.md`. Stills: `video/out/stills/v3-*.jpg`. v1 and v2 are untouched.
+- **Rebuild:** `FILM=v3 RENDER_MEM=5G RENDER_LOCK=<lock> ./render.sh` (three side-by-side clips need more than 3 GB).
+- **Not done:** hovering a control doesn't yet highlight its lines in the Program tab. It was left out for time.
+
 **Film v2**
 
 - **File:** `video/out/darkroom-demo-v2.mp4` (not in git). 63.7 s, 1920×1080, 30 fps, -16.0 LUFS, peak -1.5 dBFS.

@@ -1,5 +1,26 @@
 # Demo film
 
+## Film v3 (branch `generative`): OpenUI first
+
+`video/out/darkroom-demo-v3.mp4`: 55.8 s, 1920×1080, 30 fps, H.264 + AAC, voice Kokoro af_heart (`vo/lines-v3.json`), the same CC0 music bed. v1 and v2 are untouched.
+
+v2 read like an ordinary AI photo editor: the rack appeared already built and removal and fill took the second half. v3 puts the model writing the interface first. Every product shot is a real screen recording (`takes-v2.mjs`: v2-hook, v2-film, v3-prog, v3-ctl, v3-remove, v3-sky, v3-follow), served from this branch with `DARKROOM_GEN_URL` pointing at a local stable-diffusion.cpp server. Nothing is sped up; cuts only skip model waits, GPU waits and idle time, and the source note says so. The MODEL CALLS counter comes from the recorder's ledger of POSTs to `/api/look`; image-model requests are never counted.
+
+| Time | Beat | On screen | Source | Voice |
+|---|---|---|---|---|
+| 0.0–5.0 s | hook | Indoor sample, "fix this dark, orange indoor shot" typed; the room brightens and the rack streams in. Caption "Ask for a look. Get the controls for it." Counter 0 → 1. | v2-hook, live model, wait cut | (0.4 s) Ask for a look, in plain words. |
+| 5.0–7.2 s | card | "The model writes the interface." |  | (5.15 s) The model writes the interface, in Open U I Lang. |
+| 7.2–19.2 s | split | Left: the Program tab, the OpenUI Lang of the 90s film look streaming in line by line. Right: the Controls tab, the same reply building the rack at the same moment. Then three pairs ringed together: the `tone = Section(... Curve(...))` line and the Film curve, `$exposure = -0.5` and the Exposure slider, the `color = Section(... Slider("Temperature" ...))` line and the Temperature slider. | v3-prog + v3-ctl: one recorded reply replayed at its real timing, two takes lined up on the replay's end | (10.2 s) Each line becomes a control as it streams in. A curve, a slider, a knob. |
+| 19.2–21.2 s | card | "Same photo. Three asks, three tools." |  | (19.35 s) Same photo. Three asks. Three different tools. |
+| 21.2–37.2 s | asks | The street photo three times, each with the top of its own rack under it. "make it look like a 90s film photo": curve, sliders, Grain knobs being turned. "remove the tourists": person 1–4 chips, the brush paints the people the word mask missed, Use selection, then the before/after wipe. "replace the sky with a sunset": sky 27% chip, the Generative fill card with Reroll, Make 4 versions. Caption "Every request writes its own tool". Counter 0 → 1 → 2. | v2-film (recorded reply, knobs live); v3-remove and v3-sky: live model, FLUX.2 klein on a local GPU; the GPU waits are cut and the note says how long | (23.2 s) Film grain gets knobs. Removal gets people chips and a brush. A new sky gets versions, painted on your own G P U. |
+| 37.2–45.8 s | follow | Under the 90s film rack, "add a vignette I can control" is typed; the model adds `$vignette`, the vignette op and a Vignette knob to the Fade section; the rack scrolls to it, the app rings it as new, and it is turned. Counter 0 → 1. | v3-follow, live model, real speed, no cuts | (37.6 s) Ask for a control, and the model adds it to the rack. |
+| 45.8–50.8 s | batch | Save look; Batch… renders 4 other samples with it. Counter 0. | v2-film | (46.1 s) Save the look, and batch it. Zero model calls. |
+| 50.8–55.8 s | end | Darkroom, "Ask for a look. Get the controls for it.", "Built with OpenUI · The model writes the interface", github.com/kelsies195c/darkroom. No placeholder URL. |  | (51.3 s) Darkroom. Built with Open U I. |
+
+Follow-ups could already add controls (the edit rules say how), so the prompt and the replays are unchanged.
+
+Rebuild v3: serve the branch with `DARKROOM_GEN_URL` and `scripts/gen-local.sh`, record (`BASE=<app url> node takes-v2.mjs <take>`, `python3 -I encode.py takes/<take>`), `python3 -I timeline-v3.py`, voice (`FILM=v3 vo/make_vo.py`), then `FILM=v3 RENDER_LOCK=<shared lock> ./render.sh`.
+
 ## Film v2 (branch `generative`)
 
 `video/out/darkroom-demo-v2.mp4`: 63.7 s, 1920×1080, 30 fps, H.264 + AAC, voice Kokoro af_heart (`vo/lines-v2.json`), the same CC0 music bed. Film v1 below is untouched.
