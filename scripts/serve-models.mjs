@@ -12,6 +12,8 @@ const MAP = {
   "/Xenova/clipseg-rd64-refined/resolve/main/onnx/model_quantized.onnx": "clipseg/onnx/model_quantized.onnx",
   "/Xenova/clipseg-rd64-refined/resolve/main/tokenizer.json": "clipseg/tokenizer.json",
   "/andraniksargsyan/migan/resolve/main/migan_pipeline_v2.onnx": "migan/migan_pipeline_v2.onnx",
+  "/Xenova/slimsam-77-uniform/resolve/main/onnx/vision_encoder_quantized.onnx": "slimsam/onnx/vision_encoder_quantized.onnx",
+  "/Xenova/slimsam-77-uniform/resolve/main/onnx/prompt_encoder_mask_decoder_quantized.onnx": "slimsam/onnx/prompt_encoder_mask_decoder_quantized.onnx",
 };
 createServer((req, res) => {
   const f = MAP[new URL(req.url, "http://x").pathname];
