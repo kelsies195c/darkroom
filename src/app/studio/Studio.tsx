@@ -20,9 +20,7 @@ import { Batch } from "./Batch";
 import { ProgramView } from "./ProgramView";
 import { Icon } from "./Icon";
 import { Roll, type Mood } from "./Roll";
-import { Pins } from "./Pins";
 import { decodeLook, encodeLook, LINK_PREFIX } from "@/lib/share";
-import { findFaults, type Fault } from "@/engine/faults";
 import type { Img } from "@/engine/cpu";
 import { GenManager, type LayerSpec } from "@/gen/manager";
 import { photoHash } from "@/gen/cache";
@@ -146,11 +144,9 @@ export default function Studio() {
   const wipeSetter = useRef<((v: number) => void) | null>(null);
   const statsRef = useRef<ImageStats | null>(null);
   const editedRef = useRef<{ img: Img; stats: ImageStats } | null>(null);
-  const [faults, setFaults] = useState<Fault[]>([]);
   const origImgRef = useRef<Img | null>(null);
   const fieldsRef = useRef(new Map<string, Field>());
   const claimsRef = useRef(new Map<string, string>());
-  const [pinsOn, setPinsOn] = useState(true);
   const statsSubs = useRef(new Set<() => void>());
   const contextRef = useRef<{ text: string; stats: ImageStats } | null>(null);
   const frameTimes = useRef<number[]>([]);
@@ -358,8 +354,6 @@ export default function Studio() {
         contextRef.current = { text: contextText(stats), stats };
         editedRef.current = null;
         origImgRef.current = px;
-        setFaults(findFaults(px, stats));
-        setPinsOn(true);
         fit.current = { w: 0, h: 0 };
         requestDraw();
         return full;
@@ -870,8 +864,6 @@ export default function Studio() {
       } else if (e.key === "/") {
         e.preventDefault();
         promptRef.current?.focus();
-      } else if (e.key.toLowerCase() === "p") {
-        setPinsOn((v) => !v);
       } else if (e.key === "Escape") {
         setExportOpen(false);
         setPhotosOpen(false);
@@ -1154,18 +1146,6 @@ export default function Studio() {
               />
             )}
             {photo && (
-              <Pins
-                faults={faults}
-                edited={() => editedRef.current}
-                subscribe={subscribeEdited}
-                show={pinsOn}
-                hidden={streaming || wipe > 0.02 || cropped}
-                busy={!!busy}
-                onToggle={() => setPinsOn((v) => !v)}
-                onFix={(f) => submit(f.fix)}
-              />
-            )}
-            {photo && (
               <p className="edge" aria-hidden>
                 <span className="edge-n">{cursor + 1}A</span>
                 <span className="edge-t">{history[cursor]?.label ?? "Original"}</span>
@@ -1285,9 +1265,7 @@ export default function Studio() {
               <div className="hello">
                 <Roll mood={mood} size={84} />
                 <p className="bubble">
-                  {faults.length
-                    ? `Hi, I'm Roll. I pinned ${faults.length === 1 ? "one thing" : `${faults.length} things`} on this photo: tap a pin and I'll fix just that. Or tell me how it should feel.`
-                    : "Hi, I'm Roll. Tell me how this photo should feel, and I'll develop it and hand you the controls."}
+                  Hi, I&apos;m Roll. Tell me how this photo should feel, and I&apos;ll develop it and hand you the controls.
                 </p>
               </div>
               <h2>Looks I developed earlier</h2>
