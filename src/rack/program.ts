@@ -215,3 +215,70 @@ light = Section("Light", [Slider("Exposure", $exposure, -2, 2, 0.05, " EV"), Row
 colour = Section("Colour", [Slider("Temperature", $temp, -100, 100, 1, "", "temp"), Slider("Tint", $tint, -100, 100, 1, "", "tint"), Knob("Vibrance", $vibrance, -1, 1)])
 compare = Section("Compare", [BeforeAfter($wipe), Histogram("rgb")])`;
 }
+
+/**
+ * Self-heal without a model call for the model's two common slips:
+ *  - a control given a literal (`Knob("Clarity", 0.2, ...)`) where the recipe holds the same literal
+ *    (`{op: "clarity", amount: 0.2}`): the literal becomes a $state used by both;
+ *  - a control bound to a $state that is never declared nor used, where the recipe has a literal for that part of
+ *    the look (`Knob("Vignette", $vignette)` + `{op: "vignette", amount: -0.3}`): the recipe literal moves into it.
+ * Only when exactly one recipe literal matches the label; anything less certain is left to the repair round.
+ */
+export function healLiteralControls(program: string): { program: string; healed: string[] } {
+  const lines = program.split("\n");
+  const ri = lines.findIndex((l) => /^recipe\s*=/.test(l));
+  if (ri < 0) return { program, healed: [] };
+  const taken = new Set(statementNames(program));
+  const healed: string[] = [];
+  const decls: string[] = [];
+  const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const near = (a: string, b: string) => a.length > 2 && b.length > 2 && (a.startsWith(b.slice(0, 4)) || b.startsWith(a.slice(0, 4)));
+  const CONTROL = /\b(Knob|Slider|Toggle|Segmented|Swatch)\(\s*"([^"]+)"\s*,\s*(\$\w+|-?\d+(?:\.\d+)?|true|false|"[^"]*")(?=\s*[,)])/g;
+  for (let i = 0; i < lines.length; i++) {
+    if (i === ri || !/^[a-zA-Z_]\w*\s*=/.test(lines[i])) continue;
+    lines[i] = lines[i].replace(CONTROL, (whole, comp: string, label: string, val: string) => {
+      const ref = val.startsWith("$");
+      if (ref && (taken.has(val) || new RegExp(`${esc(val)}\\b`).test(lines[ri]))) return whole;
+      const words = label.toLowerCase().split(/[^a-z]+/).filter((w) => w.length > 2);
+      // recipe literals `key: <value>` in ops whose op or key matches a word of the label
+      const hits: { start: number; end: number; lit: string; key: string; byKey: boolean }[] = [];
+      const valueRe = ref ? "(-?\\d+(?:\\.\\d+)?)" : `(${esc(val)})`;
+      for (const m of lines[ri].matchAll(/\{[^{}]*\}/g)) {
+        const op = /op:\s*"(\w+)"/.exec(m[0])?.[1] ?? "";
+        for (const p of m[0].matchAll(new RegExp(`(\\w+):\\s*${valueRe}(?=\\s*[,}])`, "g"))) {
+          const key = p[1].toLowerCase();
+          if (key === "op") continue;
+          const byKey = words.some((w) => near(w, key));
+          if (!byKey && !words.some((w) => near(w, op))) continue;
+          const at = m.index! + p.index! + p[0].length - p[2].length;
+          hits.push({ start: at, end: at + p[2].length, lit: p[2], key, byKey });
+        }
+      }
+      // several literals of the matching op: the one named like the label, else its amount
+      const only = (xs: typeof hits) => (xs.length === 1 ? xs[0] : undefined);
+      let pick = only(hits) ?? only(hits.filter((h) => h.byKey)) ?? only(hits.filter((h) => h.key === "amount"));
+      if (!pick && comp === "Toggle" && (val === "true" || val === "false")) {
+        // a switch with a literal: it switches the one op its label names, through that op's `on`
+        const ops = [...lines[ri].matchAll(/\{\s*op:\s*"(\w+)"[^{}]*\}/g)].filter((m) => !/\bon:/.test(m[0]) && words.some((w) => near(w, m[1]) || [...m[0].matchAll(/(\w+):/g)].some((k) => k[1] !== "op" && near(w, k[1].toLowerCase()))));
+        const m = ops.length === 1 ? ops[0] : undefined;
+        if (m) {
+          const at = m.index! + m[0].indexOf(`"${m[1]}"`) + m[1].length + 2;
+          lines[ri] = `${lines[ri].slice(0, at)}, on: ${val}${lines[ri].slice(at)}`;
+          const s = lines[ri].indexOf(`on: ${val}`, at) + 4;
+          pick = { start: s, end: s + val.length, lit: val, key: "on", byKey: true };
+        }
+      }
+      if (!pick) return whole;
+      let name = ref ? val : `$${label.replace(/[^a-zA-Z0-9]+(.)?/g, (_s, c: string) => (c ? c.toUpperCase() : "")).replace(/^./, (c) => c.toLowerCase())}`;
+      if (!/^\$[a-z]/i.test(name)) name = "$heal";
+      if (!ref) for (let n = 2; taken.has(name); n++) name = name.replace(/\d*$/, String(n));
+      taken.add(name);
+      lines[ri] = lines[ri].slice(0, pick.start) + name + lines[ri].slice(pick.end);
+      decls.push(`${name} = ${pick.lit}`);
+      healed.push(`${comp}("${label}")`);
+      return ref ? whole : whole.slice(0, whole.length - val.length) + name;
+    });
+  }
+  lines.splice(ri, 0, ...decls); // new $states go right before the recipe
+  return { program: lines.join("\n"), healed };
+}
