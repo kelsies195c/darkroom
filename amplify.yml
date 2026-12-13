@@ -1,0 +1,20 @@
+# AWS Amplify Hosting (Next.js SSR). Set OPENUI_LLM_API_BASE, OPENUI_LLM_API_KEY and OPENUI_LLM_MODEL as environment
+# variables in the Amplify console; without them the app serves the recorded looks only.
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - npm ci --no-audit --no-fund --ignore-scripts
+    build:
+      commands:
+        - env | grep -E '^(OPENUI_LLM_|DARKROOM_LIMIT_)' >> .env.production || true
+        - echo "OPENUI_TELEMETRY_DISABLED=1" >> .env.production
+        - npm run build
+  artifacts:
+    baseDirectory: .next
+    files:
+      - '**/*'
+  cache:
+    paths:
+      - .next/cache/**/*

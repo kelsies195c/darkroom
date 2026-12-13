@@ -90,6 +90,7 @@ export default function Studio() {
   const [exportFmt, setExportFmt] = useState<"image/jpeg" | "image/png">("image/jpeg");
   const [exportStrip, setExportStrip] = useState(false);
   const [photosOpen, setPhotosOpen] = useState(false);
+  const [looksOpen, setLooksOpen] = useState(false); // the My looks drawer below 1180 px
   const [batchFor, setBatchFor] = useState<Preset | null>(null);
   const [sheet, setSheet] = useState<"peek" | "half" | "full">("half");
   const [wipe, setWipeUi] = useState(0);
@@ -479,6 +480,7 @@ export default function Studio() {
     (p: Preset) => {
       setEntering(true);
       setSpot(new Set());
+      setLooksOpen(false);
       setLook({ key: ++keyRef.current, program: p.program, source: "preset" });
       setRestore({ ...p.state });
       setHint([]);
@@ -646,6 +648,7 @@ export default function Studio() {
       } else if (e.key === "Escape") {
         setExportOpen(false);
         setPhotosOpen(false);
+        setLooksOpen(false);
       }
     };
     const up = (e: KeyboardEvent) => {
@@ -715,6 +718,9 @@ export default function Studio() {
         </div>
         <button type="button" className="tb-btn" onClick={() => setPhotosOpen((o) => !o)} aria-expanded={photosOpen}>
           <Icon name="image" /> <span className="hide-sm">Photos</span>
+        </button>
+        <button type="button" className="tb-btn looks-btn" onClick={() => setLooksOpen((o) => !o)} aria-expanded={looksOpen} aria-label="My looks">
+          <Icon name="bookmark" /> <span className="hide-sm">Looks{presets.length ? ` ${presets.length}` : ""}</span>
         </button>
         <p className="privacy" title="Only a short text summary of the photo (brightness, colour cast, dominant colours) is sent to the model. Pixels never leave your browser.">
           <Icon name="lock" /> <span>Your photo never leaves the browser</span>
@@ -795,7 +801,8 @@ export default function Studio() {
         }}
       />
 
-      <aside className="looks" aria-label="My looks">
+      {looksOpen && <div className="looks-scrim" onClick={() => setLooksOpen(false)} aria-hidden />}
+      <aside className="looks" aria-label="My looks" data-open={looksOpen || undefined}>
         <div className="looks-head">
           <h2>My looks</h2>
           <div className="looks-io">

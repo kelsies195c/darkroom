@@ -23,3 +23,8 @@ bronze statue, and people in the street and night shots are small or seen from b
 - OpenUI (`@openuidev/react-lang`, `@openuidev/lang-core`), MIT.
 - Next.js and React, MIT.
 - Fonts: Saira Condensed, IBM Plex Sans, IBM Plex Mono (SIL Open Font License), served by `next/font`.
+
+## Demo film
+
+- Music: "Chill lofi inspired" by omfgdude, CC0, from OpenGameArt.
+- Voice: generated locally with Kokoro-82M (Apache-2.0), voice af_heart.

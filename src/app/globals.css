@@ -1507,7 +1507,24 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
     grid-template-areas: "top top" "stage rack";
   }
   .looks {
-    display: none;
+    position: fixed;
+    z-index: 60;
+    top: 52px;
+    bottom: 0;
+    left: 0;
+    width: min(300px, 86vw);
+    transform: translateX(-102%);
+    transition: transform 0.3s var(--ease);
+    box-shadow: 20px 0 60px rgba(0, 0, 0, 0.5);
+  }
+  .looks[data-open] {
+    transform: none;
+  }
+  .looks-scrim {
+    position: fixed;
+    inset: 52px 0 0;
+    z-index: 59;
+    background: rgba(0, 0, 0, 0.45);
   }
   .brand {
     min-width: 0;
@@ -1677,4 +1694,14 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .row > .ba,
 .row > .histo {
   flex: 1 1 100%;
+}
+
+/* the My looks button only shows where the rail is hidden */
+.looks-btn {
+  display: none;
+}
+@media (max-width: 1180px) {
+  .looks-btn {
+    display: inline-flex;
+  }
 }
