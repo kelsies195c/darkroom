@@ -52,6 +52,7 @@ precision highp float;
 precision highp int;
 precision highp sampler3D;
 uniform sampler2D u_src;
+uniform sampler2D u_orig;  // the photo before content edits (u_src when there are none)
 uniform sampler2D u_blurM;
 uniform sampler2D u_blurL;
 uniform vec2 u_full;     // output size in pixels
@@ -80,7 +81,7 @@ void main() {
   }
 ${body.join("\n")}
   if (p.x < u_band.x || p.x > u_band.z || p.y < u_band.y || p.y > u_band.w) c = vec3(0.02);
-  if (pix.x < u_split * u_full.x) c = src;
+  if (pix.x < u_split * u_full.x) c = texture(u_orig, ps).rgb;
   o = vec4(c, 1.0);
 }`;
   return { source, slots };

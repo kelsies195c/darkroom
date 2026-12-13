@@ -107,7 +107,7 @@ const pctS = (x: number) => `${(x * 100).toFixed(1)}%`;
 /** The text the model gets. Short, factual, with the numbers it needs to pick starting values. */
 export function contextText(s: ImageStats): string {
   const aspect = s.width / s.height;
-  const orient = aspect > 1.05 ? "landscape" : aspect < 0.95 ? "portrait" : "square";
+  const orient = aspect > 1.05 ? "horizontal frame" : aspect < 0.95 ? "vertical frame" : "square frame";
   const brightness = s.meanL < 0.22 ? "very dark" : s.meanL < 0.36 ? "dark" : s.meanL > 0.68 ? "very bright" : s.meanL > 0.56 ? "bright" : "medium";
   const contrast = s.contrast < 0.13 ? "flat" : s.contrast > 0.27 ? "contrasty" : "normal";
   const sat = s.saturation < 0.15 ? "muted" : s.saturation > 0.45 ? "very saturated" : "moderate";

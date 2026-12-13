@@ -236,7 +236,7 @@ export default function Studio() {
       const p = pipeRef.current;
       const ph = photoRef.current;
       if (!p || !ph) return;
-      p.setSource(img ?? ph.preview);
+      p.setEdited(img);
       requestDrawRef.current();
     },
     flash: (m, tone) => flashRef.current(m, tone === "warn" ? "warn" : undefined),
@@ -447,9 +447,21 @@ export default function Studio() {
     [stateStore, thumb],
   );
 
+  // a new photo starts a new drying line: its own Original, then the look that is on it (if any)
   useEffect(() => {
-    if (photo && history.length === 0) push("Original", "start", { program: null, state: {}, key: 0 });
-  }, [photo, history.length, push]);
+    if (!photo) return;
+    const b = photo.preview;
+    const t = document.createElement("canvas");
+    const sc = 150 / Math.max(b.width, b.height);
+    t.width = Math.round(b.width * sc);
+    t.height = Math.round(b.height * sc);
+    t.getContext("2d")!.drawImage(b, 0, 0, t.width, t.height);
+    setHistory([{ id: Date.now() + Math.random(), label: "Original", kind: "start", snap: { program: null, state: {}, key: 0 }, thumb: t.toDataURL("image/jpeg", 0.72) }]);
+    setCursor(0);
+    cursorRef.current = 0;
+    if (lookRef.current) push(titleRef.current || "Look", "look");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photo?.id]);
 
   const goTo = useCallback(
     (i: number) => {

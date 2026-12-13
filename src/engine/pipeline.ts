@@ -56,6 +56,8 @@ export class Pipeline {
   private vao: WebGLVertexArrayObject;
   private buf: WebGLBuffer;
   private src: Tex | null = null;
+  /** the photo before content edits, kept while an edited source is shown (the before/after wipe shows it) */
+  private orig: Tex | null = null;
   private blurM: Tex | null = null;
   private blurL: Tex | null = null;
   private fbo: WebGLFramebuffer;
@@ -150,6 +152,30 @@ export class Pipeline {
     this.computeBlurs();
   }
 
+  /** Show the photo with its content edits (null: back to the photo as opened). The wipe's "before" stays the photo. */
+  setEdited(img: Img | null) {
+    if (!img) {
+      if (!this.orig) return;
+      this.drop(this.src);
+      this.src = this.orig;
+      this.orig = null;
+      this.computeBlurs();
+      return;
+    }
+    const orig = this.orig ?? this.src;
+    if (this.orig) this.drop(this.src);
+    this.src = null;
+    this.orig = null;
+    const gl = this.gl;
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    this.src = this.newTex(img.w, img.h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img.data, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    this.orig = orig;
+    this.computeBlurs();
+  }
+
   /** Test hook: use these blur levels instead of the GPU ones (so op math is compared on identical inputs). */
   setBlurs(m: Img, l: Img) {
     const gl = this.gl;
@@ -217,7 +243,7 @@ export class Pipeline {
       const { source, slots } = buildFragment(ops);
       const prog = this.link(source);
       const loc = new Map<string, WebGLUniformLocation | null>();
-      const names = ["u_src", "u_blurM", "u_blurL", "u_full", "u_tile", "u_rect", "u_band", "u_split", ...slots.flatMap((s) => s.uniforms.map((u) => u.name))];
+      const names = ["u_src", "u_orig", "u_blurM", "u_blurL", "u_full", "u_tile", "u_rect", "u_band", "u_split", ...slots.flatMap((s) => s.uniforms.map((u) => u.name))];
       for (const n of names) loc.set(n, this.gl.getUniformLocation(prog, n));
       p = { prog, slots, loc };
       this.programs.set(key, p);
@@ -288,12 +314,13 @@ export class Pipeline {
     bind(0, gl.TEXTURE_2D, this.src.tex, "u_src");
     bind(1, gl.TEXTURE_2D, this.blurM.tex, "u_blurM");
     bind(2, gl.TEXTURE_2D, this.blurL.tex, "u_blurL");
+    bind(3, gl.TEXTURE_2D, (this.orig ?? this.src).tex, "u_orig");
     gl.uniform2f(L("u_full"), W, H);
     gl.uniform4f(L("u_tile"), tile.x, tile.y, tile.h, 0);
     gl.uniform4f(L("u_rect"), ...g.rect);
     gl.uniform4f(L("u_band"), ...g.band);
     gl.uniform1f(L("u_split"), o.split ?? 0);
-    let unit = 3;
+    let unit = 4;
     p.slots.forEach((s, i) => {
       const pk = pack(active[i], frame);
       for (const u of s.uniforms) {
@@ -339,6 +366,8 @@ export class Pipeline {
 
   releaseImage() {
     this.drop(this.src);
+    this.drop(this.orig);
+    this.orig = null;
     this.drop(this.blurM);
     this.drop(this.blurL);
     this.drop(this.target);
