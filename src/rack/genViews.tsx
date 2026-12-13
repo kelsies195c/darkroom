@@ -11,7 +11,7 @@ import { useHost } from "./host";
 type R = ComponentRenderProps<Record<string, any>>;
 type Binding = { __reactive?: string; target?: string } | undefined;
 const targetOf = (v: unknown) => ((v as Binding)?.__reactive === "assign" ? (v as Binding)!.target ?? null : null);
-const EMPTY: Snapshot = { layers: [], quota: null, consent: false, context: "", busy: false };
+const EMPTY: Snapshot = { layers: [], endpoint: null, context: "", busy: false };
 const noSub = () => () => {};
 
 function useGen() {
@@ -36,16 +36,15 @@ function useIndex() {
 
 const SOURCE: Record<string, string> = {
   device: "On your device · 0 uploads",
-  "workers-ai": "FLUX.2 klein · Workers AI",
-  local: "FLUX.2 klein · same model, run locally",
-  prepared: "Prepared earlier with the same model",
+  local: "FLUX.2 klein · local GPU · 0 uploads",
+  recorded: "Recorded on a local GPU with FLUX.2 klein",
 };
 
 function Status({ layer }: { layer: LayerState }) {
   if (layer.status === "working") return <span className="gen-st" data-busy>{layer.progress ?? "Working…"}</span>;
   if (layer.status === "error") return <span className="gen-st" data-err role="alert">{layer.error}</span>;
   if (layer.status === "needs-selection") return <span className="gen-st" data-err>{layer.error}</span>;
-  if (layer.status === "needs-consent") return <span className="gen-st">Waiting for your OK to send a crop.</span>;
+  if (layer.status === "needs-endpoint") return <span className="gen-st" data-err>Needs the local GPU. See the note below.</span>;
   if (layer.status === "done" && layer.source)
     return (
       <span className="gen-st" data-src={layer.source}>
@@ -247,50 +246,49 @@ export function StrengthView({ props }: R) {
   );
 }
 
-export function QuotaMeterView() {
+/** Where the content edits ran, said plainly: on the device, on the local GPU, or recorded earlier on one. When a
+ *  fill needs the local GPU and none is connected, the steps to run it. */
+export function ReplayNoteView() {
   const { snap } = useGen();
   const style = useIndex();
-  const q = snap.quota;
-  const text = !q
-    ? "Checking today's edits…"
-    : !q.provider
-      ? "Generative fill isn't set up on this server: prepared results only."
-      : q.provider === "local"
-        ? "Image model running locally: no daily limit"
-        : `≈ ${q.mine} edits left today`;
-  const share = q && q.provider === "cloudflare" ? Math.min(1, q.mine / 15) : 1;
-  return (
-    <div className="quota ctl" style={style} role="status">
-      <span className="quota-bar" aria-hidden>
-        <span style={{ width: `${share * 100}%` }} />
-      </span>
-      <span className="gen-note">{text}</span>
-    </div>
-  );
-}
-
-export function ConsentNoteView() {
-  const { g, snap } = useGen();
-  const style = useIndex();
   const fills = snap.layers.filter((l) => l.spec.kind === "fill");
-  const needs = fills.some((l) => l.status === "needs-consent");
-  if (!fills.length)
+  const recorded = fills.some((l) => l.source === "recorded");
+  const needs = fills.some((l) => l.status === "needs-endpoint");
+  if (needs)
     return (
-      <p className="consent ctl" style={style} data-local>
-        <span className="consent-dot" aria-hidden /> On your device. 0 uploads.
+      <div className="where ctl" style={style} data-ask role="status">
+        <p>
+          <span className="where-dot" aria-hidden />
+          Generative fill runs on a local GPU, and none is connected here. Run it locally to fill your own photos.
+        </p>
+        <ol className="replay-steps">
+          <li>
+            <code>scripts/gen-local.sh</code> starts FLUX.2 klein on your GPU (8 GB is enough).
+          </li>
+          <li>
+            Start Darkroom with <code>DARKROOM_GEN_URL=http://127.0.0.1:7861</code>.
+          </li>
+        </ol>
+        <p className="gen-note">Removal, word masks and looks work right here, on your device.</p>
+      </div>
+    );
+  if (recorded)
+    return (
+      <p className="where ctl" style={style} data-recorded>
+        <span className="where-dot" aria-hidden />
+        Recorded on a local GPU with FLUX.2 klein. Run it locally to fill your own photos.
+      </p>
+    );
+  if (fills.length)
+    return (
+      <p className="where ctl" style={style}>
+        <span className="where-dot" aria-hidden />
+        Fills run on your local GPU. Removal runs in the browser. Nothing is uploaded.
       </p>
     );
   return (
-    <div className="consent ctl" style={style} data-ask={needs || undefined}>
-      <p>
-        <span className="consent-dot" aria-hidden />
-        {snap.consent ? "Fills send a crop of your photo to the image model (Cloudflare Workers AI, no data kept). Removal stays on your device." : "This edit sends a crop of your photo to Cloudflare Workers AI. Removal and looks stay on your device."}
-      </p>
-      {!snap.consent && g && (
-        <button type="button" className="gen-btn" data-primary onClick={() => g.giveConsent()}>
-          OK, send the crop
-        </button>
-      )}
-    </div>
+    <p className="where ctl" style={style} data-local>
+      <span className="where-dot" aria-hidden /> On your device. 0 uploads.
+    </p>
   );
 }

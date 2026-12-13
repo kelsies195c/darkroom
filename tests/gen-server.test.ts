@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { cloudflare, createBudget, fromEnv, GenError, local, neurons, pngSize, tiles, TYPICAL } from "@/server/gen";
+import { fromEnv, GenError, local, pngSize, serial } from "@/server/gen";
 
-// a 1×1 PNG header is enough for pngSize; providers never decode the bytes
+// a PNG header is enough for pngSize; the client never decodes the bytes
 const png = (w: number, h: number) => {
   const b = new Uint8Array(33);
   b.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
@@ -16,79 +16,62 @@ const mock = (res: () => Response | Promise<Response>, seen: { url?: string; bod
     return res();
   }) as unknown as typeof fetch;
 
-describe("cloudflare provider (mocked fetch, no network)", () => {
-  it("sends a multipart edit and reads a base64 image", async () => {
+describe("the local endpoint client (mocked fetch, no network)", () => {
+  it("sends one image edit with the seed and reads the image back", async () => {
     const seen: { url?: string; body?: FormData }[] = [];
-    const p = cloudflare("acct", "tok", mock(() => Response.json({ success: true, result: { image: Buffer.from("PNGDATA").toString("base64") } }), seen));
-    const r = await p.edit(req);
+    const r = await local("http://gpu:7861/", mock(() => Response.json({ data: [{ b64_json: Buffer.from("PNGDATA").toString("base64") }] }), seen)).edit(req);
     expect(Buffer.from(r.png).toString()).toBe("PNGDATA");
-    expect(seen[0].url).toContain("/accounts/acct/ai/run/@cf/black-forest-labs/flux-2-klein-4b");
+    expect(seen[0].url).toBe("http://gpu:7861/v1/images/edits");
     expect(seen[0].body?.get("prompt")).toBe("a sunset sky");
-    expect(seen[0].body?.get("input_image_0")).toBeInstanceOf(Blob);
-    expect(seen[0].body?.get("seed")).toBe("7");
+    expect(seen[0].body?.get("size")).toBe("800x600");
+    expect(JSON.parse(String(seen[0].body?.get("extra_args"))).seed).toBe(7);
   });
-  it("also takes raw image bytes", async () => {
-    const p = cloudflare("a", "t", mock(() => new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/png" } })));
-    expect([...(await p.edit(req)).png]).toEqual([1, 2, 3]);
+
+  it("an endpoint that isn't running gives the run-it-locally message", async () => {
+    const down = (async () => {
+      throw new TypeError("fetch failed");
+    }) as unknown as typeof fetch;
+    const e = await local("http://gpu:7861", down).edit(req).catch((x) => x);
+    expect(e).toBeInstanceOf(GenError);
+    expect(e.code).toBe("no-endpoint");
+    expect(e.message).toMatch(/Run it locally/);
   });
-  it("tells a used-up daily allocation (3036) from a busy model", async () => {
-    const quota = cloudflare("a", "t", mock(() => new Response(JSON.stringify({ errors: [{ code: 3036, message: "You have used up your daily free allocation" }] }), { status: 429 })));
-    await expect(quota.edit(req)).rejects.toMatchObject({ code: "quota", status: 429 });
-    const busy = cloudflare("a", "t", mock(() => new Response(JSON.stringify({ errors: [{ code: 3040 }] }), { status: 429 })));
-    await expect(busy.edit(req)).rejects.toMatchObject({ code: "busy" });
-  });
+
   it("times out", async () => {
-    const hang = (async (_u: string, init?: RequestInit) =>
-      new Promise<Response>((_, rej) => init?.signal?.addEventListener("abort", () => rej(init.signal!.reason)))) as unknown as typeof fetch;
-    await expect(cloudflare("a", "t", hang, 30).edit(req)).rejects.toMatchObject({ code: "timeout", status: 504 });
+    const slow = ((_: string, init?: RequestInit) =>
+      new Promise((_r, rej) => init?.signal?.addEventListener("abort", () => rej(new DOMException("aborted", "AbortError"))))) as unknown as typeof fetch;
+    const e = await local("http://gpu:7861", slow, 30).edit(req).catch((x) => x);
+    expect(e.code).toBe("timeout");
   });
-  it("a missing image is an error, not a silent fallback", async () => {
-    await expect(cloudflare("a", "t", mock(() => Response.json({ success: true, result: {} }))).edit(req)).rejects.toBeInstanceOf(GenError);
-  });
-});
 
-describe("local provider and env", () => {
-  it("reads sd-server's OpenAI-style reply", async () => {
-    const p = local("http://x", mock(() => Response.json({ data: [{ b64_json: Buffer.from("OK").toString("base64") }] })));
-    expect(Buffer.from((await p.edit(req)).png).toString()).toBe("OK");
+  it("a failed or empty reply is an error, never a silent fallback", async () => {
+    expect((await local("http://g", mock(() => new Response("boom", { status: 500 }))).edit(req).catch((x) => x)).code).toBe("upstream");
+    expect((await local("http://g", mock(() => Response.json({ data: [] }))).edit(req).catch((x) => x)).code).toBe("upstream");
   });
-  it("picks the provider from env, never without a token", () => {
+
+  it("is used only when DARKROOM_GEN_URL is set", () => {
     expect(fromEnv({})).toBeNull();
-    expect(fromEnv({ CLOUDFLARE_ACCOUNT_ID: "a" })).toBeNull();
-    expect(fromEnv({ CLOUDFLARE_ACCOUNT_ID: "a", CLOUDFLARE_API_TOKEN: "t" })?.name).toBe("cloudflare");
-    expect(fromEnv({ DARKROOM_GEN_PROVIDER: "local" })?.name).toBe("local");
+    expect(fromEnv({ DARKROOM_GEN_URL: "http://127.0.0.1:7861" })?.url).toBe("http://127.0.0.1:7861");
   });
 });
 
-describe("daily budget", () => {
-  it("prices edits by 512² tiles", () => {
-    expect(tiles(496, 496)).toBe(1);
-    expect(tiles(992, 744)).toBe(4);
-    expect(neurons(496, 496, 992, 992)).toBeCloseTo(5.37 + 4 * 26.05, 5);
-    // ≈ 91 typical edits in the free 10,000 neurons
-    expect(Math.floor(10_000 / TYPICAL)).toBe(91);
+describe("helpers", () => {
+  it("runs GPU jobs one at a time, and a failure doesn't block the next", async () => {
+    const q = serial();
+    const log: string[] = [];
+    const job = (n: string, ms: number, fail = false) => () =>
+      new Promise<string>((res, rej) =>
+        setTimeout(() => {
+          log.push(n);
+          fail ? rej(new Error(n)) : res(n);
+        }, ms),
+      );
+    const all = await Promise.allSettled([q(job("a", 30)), q(job("b", 5, true)), q(job("c", 1))]);
+    expect(log).toEqual(["a", "b", "c"]);
+    expect(all.map((x) => x.status)).toEqual(["fulfilled", "rejected", "fulfilled"]);
   });
-  it("caps the day and each visitor, and resets at 00:00 UTC", () => {
-    const b = createBudget(TYPICAL * 3, 2);
-    const t = Date.UTC(2026, 11, 13, 23, 0);
-    expect(b.take("a", TYPICAL, t)).toBeNull();
-    expect(b.take("a", TYPICAL, t)).toBeNull();
-    expect(b.take("a", TYPICAL, t)?.code).toBe("quota"); // per visitor
-    expect(b.take("b", TYPICAL, t)).toBeNull();
-    expect(b.take("c", TYPICAL, t)?.code).toBe("quota"); // the day
-    expect(b.left("c", t).edits).toBe(0);
-    expect(b.left("c", t).resetsAt).toBe("2026-12-14T00:00:00.000Z");
-    expect(b.take("c", TYPICAL, Date.UTC(2026, 11, 14, 0, 1))).toBeNull();
+  it("reads a PNG's size", () => {
+    expect(pngSize(png(496, 320))).toEqual({ w: 496, h: 320 });
+    expect(pngSize(new Uint8Array(40))).toBeNull();
   });
-  it("refunds a failed edit", () => {
-    const b = createBudget(TYPICAL * 2, 5);
-    b.take("a", TYPICAL);
-    b.refund("a", TYPICAL);
-    expect(b.left("a").edits).toBe(2);
-  });
-});
-
-it("reads a PNG's size from its header", () => {
-  expect(pngSize(png(511, 384))).toEqual({ w: 511, h: 384 });
-  expect(pngSize(new Uint8Array(40))).toBeNull();
 });

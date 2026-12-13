@@ -8,7 +8,7 @@ import { canonical, describe, refine, SCAN, union, type Found } from "./segments
 
 export type GenKind = "remove" | "fill";
 export type LayerSpec = { i: number; kind: GenKind; mask: string; prompt: string; seed: number; strength: number };
-export type Status = "waiting" | "working" | "done" | "error" | "needs-consent" | "needs-selection";
+export type Status = "waiting" | "working" | "done" | "error" | "needs-endpoint" | "needs-selection";
 export type Chip = { id: string; word: string; area: number; picked: boolean };
 export type LayerState = {
   spec: LayerSpec;
@@ -22,8 +22,9 @@ export type LayerState = {
   brushed: boolean;
   variations: { seed: number; thumb: string | null; status: Status }[];
 };
-export type Quota = { provider: "cloudflare" | "local" | null; model: string | null; edits: number; mine: number; resetsAt: string };
-export type Snapshot = { layers: LayerState[]; quota: Quota | null; consent: boolean; context: string; busy: boolean };
+/** is a local GPU endpoint connected to this server */
+export type Endpoint = { local: boolean; model: string };
+export type Snapshot = { layers: LayerState[]; endpoint: Endpoint | null; context: string; busy: boolean };
 
 type Deps = {
   /** the untouched preview pixels */
@@ -34,9 +35,9 @@ type Deps = {
 };
 
 type Done = Stored & { key: string };
-type Prepared = { sample: string; kind: GenKind; mask: string; prompt: string; seed: number; file: string };
+/** a fill recorded on a local GPU for a sample photo (public/recorded/) */
+export type Recorded = { sample: string; mask: string; prompt: string; seed: number; file: string; rect: Stored["rect"]; ms: number };
 
-const CONSENT = "darkroom-gen-consent";
 export const MODEL_LABEL = "FLUX.2 klein 4B";
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
@@ -77,7 +78,7 @@ async function thumbOf(img: Img, max = 160): Promise<string> {
 
 export class GenManager {
   private subs = new Set<() => void>();
-  private snap: Snapshot = { layers: [], quota: null, consent: false, context: "", busy: false };
+  private snap: Snapshot = { layers: [], endpoint: null, context: "", busy: false };
   private photo: { hash: string; sample?: string } | null = null;
   private specs: LayerSpec[] = [];
   private state = new Map<number, LayerState>();
@@ -88,13 +89,11 @@ export class GenManager {
   private queue: (() => Promise<void>)[] = [];
   private running = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
-  private prepared: Promise<Prepared[]> | null = null;
+  private recorded: Promise<Recorded[]> | null = null;
   private vision: Promise<typeof import("./vision")> | null = null;
   private gen = 0;
 
-  constructor(private deps: Deps) {
-    if (typeof localStorage !== "undefined") this.snap.consent = localStorage.getItem(CONSENT) === "1";
-  }
+  constructor(private deps: Deps) {}
 
   subscribe = (f: () => void) => {
     this.subs.add(f);
@@ -149,17 +148,9 @@ export class GenManager {
     return this.snap.context;
   }
 
-  giveConsent() {
-    localStorage.setItem(CONSENT, "1");
-    this.snap = { ...this.snap, consent: true };
-    for (const s of this.state.values()) if (s.status === "needs-consent") this.schedule(s.spec, true);
-    this.emit();
-  }
-
-  async refreshQuota() {
+  async refreshEndpoint() {
     try {
-      const q = (await (await fetch("/api/gen")).json()) as Quota;
-      this.snap = { ...this.snap, quota: q };
+      this.snap = { ...this.snap, endpoint: (await (await fetch("/api/gen")).json()) as Endpoint };
       this.emit();
     } catch {}
   }
@@ -187,7 +178,7 @@ export class GenManager {
     }
     for (const i of [...this.state.keys()]) if (!specs.some((s) => s.i === i)) this.state.delete(i);
     if (!specs.length || recomposite || specs.length !== prev.size) this.compose();
-    if (specs.some((s) => s.kind === "fill") && !this.snap.quota) void this.refreshQuota();
+    if (specs.some((s) => s.kind === "fill") && !this.snap.endpoint) void this.refreshEndpoint();
     this.emit();
   }
 
@@ -253,23 +244,31 @@ export class GenManager {
     return grow(soft, Math.max(2, Math.round(base.w / 160)));
   }
 
-  private async loadPrepared(spec: LayerSpec): Promise<Stored | null> {
+  /** the recorded fills of the open sample photo */
+  recordings(): Promise<Recorded[]> {
     const sample = this.photo?.sample;
-    if (!sample || spec.kind !== "fill") return null;
-    this.prepared ??= fetch("/prepared/index.json")
+    if (!sample) return Promise.resolve([]);
+    this.recorded ??= fetch("/recorded/index.json")
       .then((r) => (r.ok ? r.json() : []))
       .catch(() => []);
-    const hit = (await this.prepared).find((p) => p.sample === sample && p.kind === spec.kind && norm(p.mask) === norm(spec.mask) && norm(p.prompt) === norm(spec.prompt) && p.seed === spec.seed);
+    return this.recorded.then((all) => all.filter((r) => r.sample === sample));
+  }
+
+  private async loadRecorded(spec: LayerSpec): Promise<Stored | null> {
+    if (spec.kind !== "fill") return null;
+    const hit = (await this.recordings()).find((r) => norm(r.mask) === norm(spec.mask) && norm(r.prompt) === norm(spec.prompt) && r.seed === spec.seed);
     if (!hit) return null;
-    try {
-      const meta = (await (await fetch(`/prepared/${hit.file}.json`)).json()) as { rect: Stored["rect"]; ms: number };
-      const [patch, mask] = await Promise.all([fetch(`/prepared/${hit.file}.webp`).then((r) => r.blob()).then(fromBlob), fetch(`/prepared/${hit.file}-mask.png`).then((r) => r.blob()).then(fromBlob)]);
-      const m = new Uint8Array(mask.w * mask.h);
-      for (let i = 0; i < m.length; i++) m[i] = mask.data[i * 4];
-      return { rect: meta.rect, patch, mask: { w: mask.w, h: mask.h, data: m }, source: "prepared", ms: meta.ms, model: MODEL_LABEL };
-    } catch {
-      return null;
-    }
+    const img = (url: string) => fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(url)))).then(fromBlob);
+    const [patch, mask] = await Promise.all([img(`/recorded/${hit.file}.webp`), img(`/recorded/${hit.file}-mask.png`)]);
+    const m = new Uint8Array(mask.w * mask.h);
+    for (let i = 0; i < m.length; i++) m[i] = mask.data[i * 4];
+    return { rect: hit.rect, patch, mask: { w: mask.w, h: mask.h, data: m }, source: "recorded", ms: hit.ms, model: MODEL_LABEL };
+  }
+
+  /** a finished layer, for recording it (scripts/record-fills.cjs) */
+  layerData(i: number): Stored | null {
+    const d = this.doneFor(i);
+    return d ? { rect: d.rect, patch: d.patch, mask: d.mask, source: d.source, ms: d.ms, model: d.model } : null;
   }
 
   private async run(spec: LayerSpec) {
@@ -289,11 +288,9 @@ export class GenManager {
         if (stored) done = { ...stored, key };
       }
       if (!done) {
-        const prep = !this.brushes.has(spec.i) && !this.picks.get(spec.i) ? await this.loadPrepared(spec) : null;
-        if (prep) {
-          done = { ...prep, key };
-          // the chips still come from the device scan, when it's around
-        }
+        // a sample photo replays the fills recorded on a local GPU (labelled as recorded)
+        const rec = !this.brushes.has(spec.i) && !this.picks.get(spec.i) ? await this.loadRecorded(spec).catch(() => null) : null;
+        if (rec) done = { ...rec, key };
       }
       if (!done) {
         const mask = await this.resolveMask(spec, base);
@@ -339,14 +336,10 @@ export class GenManager {
   }
 
   private async fill(spec: LayerSpec, base: Img, mask: Mask, box: NonNullable<ReturnType<typeof bbox>>, key: string): Promise<Done | null> {
-    if (!this.snap.consent) {
-      this.patch(spec.i, { status: "needs-consent", progress: null, error: null });
-      return null;
-    }
     const whole = canonical(spec.mask) === "all";
     const crop = whole ? cropFor(null, base.w, base.h) : cropFor(box, base.w, base.h, 0.35);
     const img = cutImg(base, crop.rect, crop.outW, crop.outH);
-    this.patch(spec.i, { progress: "Sending the crop to the image model…" });
+    this.patch(spec.i, { progress: "Painting it on the local GPU…" });
     const fd = new FormData();
     fd.append("image", await toPng(img), "crop.png");
     fd.append("prompt", editPrompt(spec.kind, spec.mask, spec.prompt));
@@ -354,23 +347,23 @@ export class GenManager {
     const up = (v: number) => Math.min(1024, Math.round((v * 2) / 16) * 16);
     fd.append("width", String(up(crop.outW)));
     fd.append("height", String(up(crop.outH)));
-    fd.append("consent", "1");
     const res = await fetch("/api/gen", { method: "POST", body: fd });
     if (!res.ok) {
       const j = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
-      if (j.code === "quota") void this.refreshQuota();
-      throw new Error(j.error || `The image model failed (${res.status}).`);
+      if (j.code === "no-endpoint") {
+        this.snap = { ...this.snap, endpoint: { local: false, model: MODEL_LABEL } };
+        this.patch(spec.i, { status: "needs-endpoint", progress: null, error: j.error ?? null });
+        return null;
+      }
+      throw new Error(j.error || `The local image model failed (${res.status}).`);
     }
-    const provider = res.headers.get("X-Gen-Provider") === "local" ? "local" : "workers-ai";
     const ms = Number(res.headers.get("X-Gen-Ms")) || 0;
-    const left = Number(res.headers.get("X-Gen-Left"));
-    if (this.snap.quota && Number.isFinite(left)) this.snap = { ...this.snap, quota: { ...this.snap.quota, mine: left, edits: Math.max(0, this.snap.quota.edits - 1) } };
     const raw = await fromBlob(await res.blob());
     // compare at the result's size: the original crop and the mask, scaled up to it
     const origUp = cutImg(base, crop.rect, raw.w, raw.h);
     const m = cutMask(mask, crop.rect, raw.w, raw.h);
     const patch = colorMatch(raw, origUp, grow(m, Math.round(raw.w / 64)));
-    return { key, rect: crop.rect, patch, mask: whole ? m : feather(m, Math.max(2, Math.round(raw.w / 200))), source: provider, ms, model: MODEL_LABEL };
+    return { key, rect: crop.rect, patch, mask: whole ? m : feather(m, Math.max(2, Math.round(raw.w / 200))), source: "local", ms, model: MODEL_LABEL };
   }
 
   // ---------------------------------------------------------------------------------------------------------------

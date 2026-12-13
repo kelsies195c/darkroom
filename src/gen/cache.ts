@@ -4,7 +4,7 @@
 import type { Img } from "@/engine/cpu";
 import type { Mask, Rect } from "./mask";
 
-export type LayerSource = "device" | "workers-ai" | "local" | "prepared";
+export type LayerSource = "device" | "local" | "recorded";
 export type Stored = { rect: Rect; patch: Img; mask: Mask; source: LayerSource; ms: number; model: string };
 
 export type KeyParts = { photo: string; kind: string; mask: string; prompt: string; seed: number; model: string };

@@ -2301,11 +2301,10 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   background: var(--ok);
   vertical-align: 1px;
 }
-.gen-st[data-src="workers-ai"]::before,
 .gen-st[data-src="local"]::before {
   background: var(--sun);
 }
-.gen-st[data-src="prepared"]::before {
+.gen-st[data-src="recorded"]::before {
   background: var(--ash);
 }
 .gen-actions {
@@ -2336,8 +2335,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 
 .mask-picker,
 .variations,
-.strength,
-.quota {
+.strength {
   display: grid;
   gap: 8px;
 }
@@ -2399,20 +2397,8 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   color: var(--ash);
 }
 
-.quota-bar {
-  display: block;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--edge);
-  overflow: hidden;
-}
-.quota-bar span {
-  display: block;
-  height: 100%;
-  background: var(--steel-2);
-}
 
-.consent {
+.where {
   display: grid;
   gap: 8px;
   margin: 0;
@@ -2421,15 +2407,15 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   background: var(--wall-2);
   border: 1px solid var(--edge);
 }
-.consent p {
+.where p {
   margin: 0;
 }
-.consent,
-.consent p {
+.where,
+.where p {
   font: 400 12px/1.4 var(--f-ui);
   color: var(--steel-2);
 }
-.consent-dot {
+.where-dot {
   display: inline-block;
   width: 7px;
   height: 7px;
@@ -2438,10 +2424,10 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   background: var(--sun);
   vertical-align: 1px;
 }
-.consent[data-local] .consent-dot {
+.where[data-local] .where-dot {
   background: var(--ok);
 }
-.consent[data-ask] {
+.where[data-ask] {
   border-color: var(--sun);
 }
 
@@ -2485,4 +2471,21 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .brush-size input {
   width: 90px;
   accent-color: var(--safelight);
+}
+.replay-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+.replay-steps code,
+.where code {
+  font: 500 11.5px/1.3 var(--f-mono);
+  background: var(--bakelite);
+  padding: 1px 4px;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+.where[data-recorded] .where-dot {
+  background: var(--ash);
 }

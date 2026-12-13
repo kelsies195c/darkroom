@@ -114,7 +114,7 @@ function bilinear(d: ArrayLike<number>, w: number, h: number, ch: number, c: num
 
 // ---------------------------------------------------------------------------------------------------------------
 // The crop sent to a model: the mask's box, padded for context, squared up a little, scaled to fit `maxEdge`
-// (Workers AI takes input images under 512 px), sizes a multiple of 16.
+// (a small crop keeps the local GPU fast), sizes a multiple of 16.
 
 export type Crop = { rect: Rect; px: { x: number; y: number; w: number; h: number }; outW: number; outH: number };
 

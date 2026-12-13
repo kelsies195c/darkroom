@@ -18,8 +18,8 @@ $skyStrength = 1
 $warmth = 22
 $wipe = 0
 recipe = [{op: "gen", kind: "remove", mask: $peopleMask}, {op: "gen", kind: "fill", mask: $skyMask, prompt: $skyPrompt, seed: $skySeed, strength: $skyStrength}, {op: "wb", temp: $warmth}, {op: "fade", amount: 0.15}]
-people = Section("People", [MaskPicker("Remove", $peopleMask), ConsentNote()])
-sky = Section("Sky", [GenLayer("Sunset", $skySeed, $skyPrompt), MaskPicker("Area", $skyMask), Strength("Blend", $skyStrength), QuotaMeter()])
+people = Section("People", [MaskPicker("Remove", $peopleMask), ReplayNote()])
+sky = Section("Sky", [GenLayer("Sunset", $skySeed, $skyPrompt), MaskPicker("Area", $skyMask), Strength("Blend", $skyStrength)])
 film = Section("Film", [Knob("Warmth", $warmth, -40, 60, 1), BeforeAfter($wipe)])`;
 
 describe("the gen op", () => {
@@ -61,7 +61,7 @@ describe("the gen op", () => {
 describe("saved looks and share links", () => {
   it("strip every gen op, the parts that showed them, empty sections and unused $states", () => {
     const s = stripGen(PROGRAM);
-    expect(s).not.toMatch(/"gen"|MaskPicker|GenLayer|Strength|QuotaMeter|ConsentNote|\$skyPrompt|\$peopleMask/);
+    expect(s).not.toMatch(/"gen"|MaskPicker|GenLayer|Strength|ReplayNote|\$skyPrompt|\$peopleMask/);
     expect(s).not.toMatch(/^people =|^sky =/m);
     expect(s).toMatch(/root = Rack\("Quiet Sunset", "note", recipe, \[film\]\)/);
     expect(guardProgram(s).problems).toEqual([]);

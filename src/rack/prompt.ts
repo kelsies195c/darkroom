@@ -129,8 +129,8 @@ $warmth = 22
 $grain = 0.25
 $wipe = 0
 recipe = [{op: "gen", kind: "remove", mask: $peopleMask}, {op: "gen", kind: "fill", mask: $skyMask, prompt: $skyPrompt, seed: $skySeed, strength: $skyStrength}, {op: "wb", temp: $warmth}, {op: "fade", amount: 0.15}, {op: "grain", amount: $grain, size: 1.4}]
-people = Section("People", [MaskPicker("Remove", $peopleMask), ConsentNote()])
-sky = Section("Sky", [GenLayer("Sunset", $skySeed, $skyPrompt), MaskPicker("Area", $skyMask), Strength("Blend", $skyStrength), Variations("Versions", $skySeed, 3), QuotaMeter()])
+people = Section("People", [MaskPicker("Remove", $peopleMask), ReplayNote()])
+sky = Section("Sky", [GenLayer("Sunset", $skySeed, $skyPrompt), MaskPicker("Area", $skyMask), Strength("Blend", $skyStrength), Variations("Versions", $skySeed, 4)])
 film = Section("Film", [Row([Knob("Warmth", $warmth, -40, 60, 1, "", "lg"), Knob("Grain", $grain, 0, 1, 0.01, "", "lg")]), BeforeAfter($wipe)])`,
 ];
 
@@ -146,8 +146,8 @@ const RULES = [
   "Use the IMAGE CONTEXT to choose starting values: a dark photo gets positive exposure, an orange cast gets a negative wb temp near the suggested neutral value, a flat photo gets contrast, a bright one is held back. Say what you did to this photo in the note (one short sentence).",
   "Keep it tight: 2-4 Sections, 5-12 controls, Section titles 1-2 words, Rack title 1-3 words. Always include one BeforeAfter($wipe) with $wipe = 0. One or two Knobs size \"lg\" for the heroes of the look.",
   "The app already has Save look, Export and Undo outside the rack. Use the tools only when they add something (a Reset button, a stats line).",
-  "CONTENT EDITS: when the request changes what is IN the photo (remove someone or something, replace the sky, add snow, put an object somewhere, clean up a table), use gen ops, first in the recipe, at most 3. Removing is kind \"remove\" (runs on the user's device, no prompt). Replacing, adding or changing is kind \"fill\" with a prompt describing what should be in that area. mask names the area in 1-3 words, preferably one of the IMAGE CONTEXT segments when they are given (\"person\", \"sky\", \"table\"); for an object to add, mask the area it goes on (\"ground\", \"table\") or use \"all\" for a whole-photo change (\"make it winter\").",
-  "Every gen op's mask is a $state shown by a MaskPicker; a fill also gets a GenLayer (seed and prompt $states), a Strength, and a QuotaMeter; any rack with gen ops has one ConsentNote. Keep the look ops after the gen ops; a pure content request still gets a gentle look (or none) plus BeforeAfter.",
+  "CONTENT EDITS: when the request changes what is IN the photo (remove someone or something, replace the sky, add snow, put an object somewhere, clean up a table), use gen ops, first in the recipe, at most 3. Removing is kind \"remove\" (runs on the user's device, no prompt). Fills run on a local GPU. Replacing, adding or changing is kind \"fill\" with a prompt describing what should be in that area. mask names the area in 1-3 words, preferably one of the IMAGE CONTEXT segments when they are given (\"person\", \"sky\", \"table\"); for an object to add, mask the area it goes on (\"ground\", \"table\") or use \"all\" for a whole-photo change (\"make it winter\").",
+  "Every gen op's mask is a $state shown by a MaskPicker; a fill also gets a GenLayer (seed and prompt $states), a Strength and Variations; any rack with gen ops has one ReplayNote. Keep the look ops after the gen ops; a pure content request still gets a gentle look (or none) plus BeforeAfter.",
   "If the request is not about the photo at all, still return a Rack: a gentle neutral correction titled \"Basic fix\" with a Text saying Darkroom edits photos.",
 ];
 

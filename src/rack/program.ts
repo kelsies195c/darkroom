@@ -346,7 +346,7 @@ export function bindFocus(program: string): string {
 // ---------------------------------------------------------------------------------------------------------------
 // Saved looks and share links are pure looks: a content edit belongs to one photo, so it never travels.
 
-const GEN_PARTS = new Set(["GenLayer", "MaskPicker", "Variations", "Strength", "QuotaMeter", "ConsentNote"]);
+const GEN_PARTS = new Set(["GenLayer", "MaskPicker", "Variations", "Strength", "ReplayNote"]);
 
 /** remove every call `Name(...)` of the given names from a line (strings and nesting respected), with one comma */
 function dropCalls(line: string, names: Set<string>): string {

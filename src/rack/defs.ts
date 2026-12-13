@@ -107,12 +107,9 @@ export const COMPONENT_DEFS = {
     description: "How much of a gen op shows, original ↔ edit. value: the gen op's strength $state (0..1, start at 1).",
     props: z.object({ label: z.string(), value: reactive(z.number()) }),
   },
-  QuotaMeter: {
-    description: "How many image-model edits are left today. Put it in the rack whenever there is a fill.",
-    props: z.object({}),
-  },
-  ConsentNote: {
-    description: "Says where the content edits run: on the device (remove) or sent to the image model (fill), with the one-time OK for sending a crop.",
+  ReplayNote: {
+    description:
+      "Says where the content edits ran: on the device (remove), on the local GPU (fill), or recorded earlier on a local GPU (labelled), and how to run fills locally when no GPU is connected. One per rack with gen ops.",
     props: z.object({}),
   },
   Text: {
@@ -136,7 +133,7 @@ export const ACTIONS: ReturnType<typeof defineAction>[] = [];
 export const COMPONENT_GROUPS = [
   { name: "Layout", components: ["Rack", "Section", "Row", "Stack"] },
   { name: "Controls (bound to $state)", components: ["Knob", "Slider", "Curve", "ColorWheel", "Swatch", "Toggle", "Segmented", "BeforeAfter"] },
-  { name: "Content edits (for gen ops)", components: ["GenLayer", "MaskPicker", "Variations", "Strength", "QuotaMeter", "ConsentNote"] },
+  { name: "Content edits (for gen ops)", components: ["GenLayer", "MaskPicker", "Variations", "Strength", "ReplayNote"] },
   { name: "Readouts", components: ["Histogram", "Text", "Tag", "Button"] },
 ];
 
