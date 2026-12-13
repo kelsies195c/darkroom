@@ -3,7 +3,7 @@
 // is told about the photo, and the words people use for things.
 
 import type { Img } from "@/engine/cpu";
-import type { Mask } from "./mask";
+import type { Mask, Rect } from "./mask";
 
 /** one connected region of a word's mask */
 export type Blob = { id: string; word: string; area: number; box: { x: number; y: number; w: number; h: number }; mask: Mask };
@@ -156,4 +156,34 @@ export function refine(mask: Mask, guide: Img, r = 8, eps = 0.004): Mask {
   const data = new Uint8Array(n);
   for (let i = 0; i < n; i++) data[i] = Math.round(Math.min(1, Math.max(0, ma[i] * I[i] + mb[i])) * 255);
   return { w, h, data };
+}
+
+/** overlapping tiles (normalised) for a closer look at small things: cols × rows, each grown by `overlap` */
+export function tiles(cols = 3, rows = 2, overlap = 0.12): Rect[] {
+  const out: Rect[] = [];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const x0 = Math.max(0, c / cols - overlap / 2);
+      const y0 = Math.max(0, r / rows - overlap / 2);
+      const x1 = Math.min(1, (c + 1) / cols + overlap / 2);
+      const y1 = Math.min(1, (r + 1) / rows + overlap / 2);
+      out.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+    }
+  return out;
+}
+
+/** max of `tile` (a probability mask of `rect`) into `acc` (the whole frame), in place */
+export function mergeTile(acc: Mask, tile: Mask, rect: Rect) {
+  const x0 = Math.floor(rect.x * acc.w);
+  const y0 = Math.floor(rect.y * acc.h);
+  const x1 = Math.min(acc.w, Math.ceil((rect.x + rect.w) * acc.w));
+  const y1 = Math.min(acc.h, Math.ceil((rect.y + rect.h) * acc.h));
+  for (let y = y0; y < y1; y++)
+    for (let x = x0; x < x1; x++) {
+      const tx = Math.min(tile.w - 1, Math.max(0, Math.floor((((x + 0.5) / acc.w - rect.x) / rect.w) * tile.w)));
+      const ty = Math.min(tile.h - 1, Math.max(0, Math.floor((((y + 0.5) / acc.h - rect.y) / rect.h) * tile.h)));
+      const v = tile.data[ty * tile.w + tx];
+      const i = y * acc.w + x;
+      if (v > acc.data[i]) acc.data[i] = v;
+    }
 }

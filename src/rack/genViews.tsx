@@ -163,7 +163,7 @@ export function MaskPickerView({ props }: R) {
           </button>
         )}
       </div>
-      <span className="gen-note">{layer?.spec.kind === "fill" ? "Found on your device; only a crop around it is sent." : "Found and removed on your device."}</span>
+      {layer?.spec.kind === "remove" ? <Status layer={layer} /> : <span className="gen-note">Found on your device. The fill paints only inside it.</span>}
     </div>
   );
 }

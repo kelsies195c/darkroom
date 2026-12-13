@@ -242,6 +242,8 @@ export default function Studio() {
     flash: (m, tone) => flashRef.current(m, tone === "warn" ? "warn" : undefined),
   });
   const gen = genRef.current;
+  // tests and recordings read the layers from here
+  if (typeof window !== "undefined") (window as unknown as { __darkroomGen?: GenManager }).__darkroomGen = gen;
   const flashRef = useRef(flash);
   flashRef.current = flash;
 

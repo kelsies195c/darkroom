@@ -4,7 +4,7 @@
 import type { Img } from "@/engine/cpu";
 import { cacheKey, getLayer, putLayer, type LayerSource, type Stored } from "./cache";
 import { bbox, colorMatch, composite, cropFor, cutImg, cutMask, feather, grow, resampleMask, type Mask } from "./mask";
-import { canonical, describe, refine, SCAN, union, type Found } from "./segments";
+import { blobs, canonical, describe, refine, SCAN, union, type Found } from "./segments";
 
 export type GenKind = "remove" | "fill";
 export type LayerSpec = { i: number; kind: GenKind; mask: string; prompt: string; seed: number; strength: number };
@@ -222,11 +222,15 @@ export class GenManager {
     const word = canonical(spec.mask);
     if (word === "all") return { w: base.w, h: base.h, data: new Uint8Array(base.w * base.h).fill(255) };
     if (word === "selection" || !word) return "selection";
-    let f = this.scans.get(word);
+    // a removal looks closely (small, distant things); a fill's area is usually large (a sky, a table)
+    const fine = spec.kind === "remove";
+    const sk = fine ? `${word}:fine` : word;
+    let f = this.scans.get(sk);
     if (!f) {
-      const [found] = await (await this.v()).scan(base, [word], (t) => this.patch(spec.i, { progress: t }));
-      f = found;
-      this.scans.set(word, f);
+      const v = await this.v();
+      const onProgress = (t: string | null) => this.patch(spec.i, { progress: t });
+      f = fine ? await v.scanFine(base, word, onProgress) : (await v.scan(base, [word], onProgress))[0];
+      this.scans.set(sk, f);
     }
     const picked = this.picks.get(spec.i);
     const list = f.blobs.filter((b) => !picked || picked.has(b.id));
@@ -325,14 +329,35 @@ export class GenManager {
     }
   }
 
+  /** each area is removed on its own small crop (MI-GAN does best on small holes, and it's faster), one after the
+   *  other on a working copy; the layer is the union box of the result */
   private async remove(spec: LayerSpec, base: Img, mask: Mask, box: NonNullable<ReturnType<typeof bbox>>, key: string): Promise<Done> {
     const t0 = performance.now();
-    const crop = cropFor(box, base.w, base.h, 0.3, 1024, 128);
-    const img = cutImg(base, crop.rect, crop.outW, crop.outH);
-    const hole = cutMask(mask, crop.rect, crop.outW, crop.outH);
-    for (let i = 0; i < hole.data.length; i++) hole.data[i] = hole.data[i] >= 128 ? 255 : 0;
-    const patch = await (await this.v()).inpaint(img, hole, (t) => this.patch(spec.i, { progress: t }));
-    return { key, rect: crop.rect, patch, mask: feather(grow(hole, 2), 6), source: "device", ms: Math.round(performance.now() - t0), model: "migan-v2" };
+    const v = await this.v();
+    const work: Img = { w: base.w, h: base.h, data: new Uint8ClampedArray(base.data) };
+    const s = Math.min(1, 512 / Math.max(base.w, base.h));
+    const parts = blobs(resampleMask(mask, Math.max(1, Math.round(base.w * s)), Math.max(1, Math.round(base.h * s))), "area", 128, 0).slice(0, 16);
+    for (let k = 0; k < parts.length; k++) {
+      const b = parts[k].box;
+      const crop = cropFor({ x: b.x * base.w, y: b.y * base.h, w: b.w * base.w, h: b.h * base.h }, base.w, base.h, 0.6, 512, 128);
+      const img = cutImg(work, crop.rect, crop.outW, crop.outH);
+      const hole = cutMask(mask, crop.rect, crop.outW, crop.outH);
+      for (let i = 0; i < hole.data.length; i++) hole.data[i] = hole.data[i] >= 128 ? 255 : 0;
+      const label = parts.length > 1 ? `Removing it on your device (${k + 1}/${parts.length})…` : "Removing it on your device…";
+      const patch = await v.inpaint(img, hole, () => this.patch(spec.i, { progress: label }));
+      composite(work, patch, feather(grow(hole, 2), 4), crop.rect, 1);
+    }
+    // the layer: the union box at the preview's own resolution
+    const pad = 8;
+    const x0 = Math.max(0, box.x - pad);
+    const y0 = Math.max(0, box.y - pad);
+    const x1 = Math.min(base.w, box.x + box.w + pad);
+    const y1 = Math.min(base.h, box.y + box.h + pad);
+    const rect = { x: x0 / base.w, y: y0 / base.h, w: (x1 - x0) / base.w, h: (y1 - y0) / base.h };
+    const pw = x1 - x0;
+    const ph = y1 - y0;
+    const edge = feather(grow(mask, 3), 6);
+    return { key, rect, patch: cutImg(work, rect, pw, ph), mask: cutMask(edge, rect, pw, ph), source: "device", ms: Math.round(performance.now() - t0), model: "migan-v2" };
   }
 
   private async fill(spec: LayerSpec, base: Img, mask: Mask, box: NonNullable<ReturnType<typeof bbox>>, key: string): Promise<Done | null> {

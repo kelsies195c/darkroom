@@ -5,7 +5,8 @@
 import type { Img } from "@/engine/cpu";
 import { batch, makeTokenizer, type ClipTokenizer } from "./clipBpe";
 import { cutImg, type Mask } from "./mask";
-import { blobs, probMask, type Found } from "./segments";
+import { blobs, mergeTile, probMask, tiles, type Found } from "./segments";
+import { resampleMask } from "./mask";
 
 type Ort = typeof import("onnxruntime-web");
 type Session = import("onnxruntime-web").InferenceSession;
@@ -38,9 +39,15 @@ async function download(key: keyof typeof MODELS, progress?: Progress): Promise<
   progress?.(`Downloading ${m.label} (${m.mb} MB, once)…`);
   const res = await fetch(m.url);
   if (!res.ok) throw new Error(`Couldn't download ${m.label} (${res.status}).`);
-  const buf = await res.arrayBuffer();
-  await cache?.put(m.url, new Response(buf.slice(0))).catch(() => {});
-  return buf;
+  // stream it into the cache and read it back once: one copy in memory, not three
+  if (cache) {
+    const stored = await cache
+      .put(m.url, res.clone())
+      .then(() => cache.match(m.url))
+      .catch(() => undefined);
+    if (stored) return stored.arrayBuffer();
+  }
+  return res.arrayBuffer();
 }
 
 const sessions = new Map<string, Promise<Session>>();
@@ -70,11 +77,9 @@ const S = 352;
 const MEAN = [0.485, 0.456, 0.406];
 const STD = [0.229, 0.224, 0.225];
 
-/** CLIPSeg over the whole photo for several words at once: a probability mask (352²) and blobs per word */
-export async function scan(img: Img, words: string[], progress?: Progress): Promise<Found[]> {
+async function clip(img: Img, words: string[], progress?: Progress): Promise<Float32Array> {
   const [o, s, tok] = await Promise.all([ort(), session("clipseg", progress), tokenizer(progress)]);
-  progress?.("Finding it in the photo…");
-  const small = cutImg(img, { x: 0, y: 0, w: 1, h: 1 }, S, S);
+  const small = img.w === S && img.h === S ? img : cutImg(img, { x: 0, y: 0, w: 1, h: 1 }, S, S);
   const px = new Float32Array(3 * S * S);
   for (let i = 0; i < S * S; i++) for (let c = 0; c < 3; c++) px[c * S * S + i] = (small.data[i * 4 + c] / 255 - MEAN[c]) / STD[c];
   const b = batch(words, tok);
@@ -83,13 +88,35 @@ export async function scan(img: Img, words: string[], progress?: Progress): Prom
     attention_mask: new o.Tensor("int64", BigInt64Array.from(b.mask.flat().map(BigInt)), [words.length, b.len]),
     pixel_values: new o.Tensor("float32", px, [1, 3, S, S]),
   });
-  const logits = (await out.logits.getData()) as Float32Array;
+  return (await out.logits.getData()) as Float32Array;
+}
+
+/** CLIPSeg over the whole photo for several words at once: a probability mask (352²) and blobs per word */
+export async function scan(img: Img, words: string[], progress?: Progress): Promise<Found[]> {
+  progress?.("Finding it in the photo…");
+  const logits = await clip(img, words, progress);
   progress?.(null);
   return words.map((word, q) => {
     const prob = probMask(logits, q, S);
     const bl = blobs(prob, word);
     return { word, prob, blobs: bl, area: bl.reduce((a, x) => a + x.area, 0) };
   });
+}
+
+/** One word, looked for closely: the whole frame plus twelve overlapping tiles, so distant people and small things
+ *  are found too (13 runs). The probability map is 704² over the frame. */
+export async function scanFine(img: Img, word: string, progress?: Progress): Promise<Found> {
+  const acc = resampleMask(probMask(await clip(img, [word], progress), 0, S), 2 * S, 2 * S);
+  const list = tiles(4, 3);
+  for (let k = 0; k < list.length; k++) {
+    progress?.(`Looking closely for “${word}” (${k + 1}/${list.length})…`);
+    const r = list[k];
+    mergeTile(acc, probMask(await clip(cutImg(img, r, S, S), [word]), 0, S), r);
+  }
+  progress?.(null);
+  // tiles see small things at low confidence: a lower bar than the whole-frame scan (tuned on the street sample)
+  const bl = blobs(acc, word, 70, 0.0002).slice(0, 12);
+  return { word, prob: acc, blobs: bl, area: bl.reduce((a, x) => a + x.area, 0) };
 }
 
 /** MI-GAN: fill `hole` (255 = remove) from its surroundings; any size, same size back */

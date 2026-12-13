@@ -6,6 +6,19 @@ const config: NextConfig = {
   productionBrowserSourceMaps: false,
   agentRules: false,
   experimental: { agentUpgrade: false },
+  // cross-origin isolation lets the on-device models use several CPU threads (SharedArrayBuffer); "credentialless"
+  // keeps cross-origin downloads (the model weights) working without extra headers on their side
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+          { key: "Cross-Origin-Embedder-Policy", value: "credentialless" },
+        ],
+      },
+    ];
+  },
 };
 
 export default config;
