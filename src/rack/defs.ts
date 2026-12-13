@@ -89,6 +89,32 @@ export const COMPONENT_DEFS = {
     description: "The live histogram of the edited photo. mode \"rgb\" (default) or \"luma\".",
     props: z.object({ mode: z.enum(["rgb", "luma"]).optional() }),
   },
+  GenLayer: {
+    description:
+      "The card of one gen op (a content edit): its result, where it ran (on the device, or the image model), and Reroll. value: the gen op's seed $state (Reroll moves it). prompt: the fill's prompt $state, editable here (omit for remove).",
+    props: z.object({ label: z.string(), value: reactive(z.number()), prompt: reactive(z.string()).optional() }),
+  },
+  MaskPicker: {
+    description:
+      "What a gen op edits: chips for each area found for the mask word (\"person ×3\" gives three chips), and a brush to paint the area by hand. value: the gen op's mask $state.",
+    props: z.object({ label: z.string(), value: reactive(z.string()) }),
+  },
+  Variations: {
+    description: "Up to 4 versions of a fill side by side; picking one sets the seed. value: the fill's seed $state. Each extra version is one more image-model edit.",
+    props: z.object({ label: z.string(), value: reactive(z.number()), count: z.number().optional() }),
+  },
+  Strength: {
+    description: "How much of a gen op shows, original ↔ edit. value: the gen op's strength $state (0..1, start at 1).",
+    props: z.object({ label: z.string(), value: reactive(z.number()) }),
+  },
+  QuotaMeter: {
+    description: "How many image-model edits are left today. Put it in the rack whenever there is a fill.",
+    props: z.object({}),
+  },
+  ConsentNote: {
+    description: "Says where the content edits run: on the device (remove) or sent to the image model (fill), with the one-time OK for sending a crop.",
+    props: z.object({}),
+  },
   Text: {
     description: "One short line. tone muted for hints.",
     props: z.object({ content: z.any(), tone: z.enum(["body", "muted", "accent"]).optional() }),
@@ -110,6 +136,7 @@ export const ACTIONS: ReturnType<typeof defineAction>[] = [];
 export const COMPONENT_GROUPS = [
   { name: "Layout", components: ["Rack", "Section", "Row", "Stack"] },
   { name: "Controls (bound to $state)", components: ["Knob", "Slider", "Curve", "ColorWheel", "Swatch", "Toggle", "Segmented", "BeforeAfter"] },
+  { name: "Content edits (for gen ops)", components: ["GenLayer", "MaskPicker", "Variations", "Strength", "QuotaMeter", "ConsentNote"] },
   { name: "Readouts", components: ["Histogram", "Text", "Tag", "Button"] },
 ];
 

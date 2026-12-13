@@ -6,6 +6,7 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
 import type { Img } from "@/engine/cpu";
 import type { ImageStats } from "@/engine/stats";
+import type { GenManager } from "@/gen/manager";
 import type { Target } from "./program";
 
 /** one $state, read and written from outside its control */
@@ -36,6 +37,10 @@ export type Host = {
   loupe(cx: number, cy: number, w: number, h: number): Img | null;
   /** first section to ask for a scope kind gets it */
   claimScope(kind: string, id: string): boolean;
+  /** the photo's generative layers (content edits) */
+  gen: GenManager | null;
+  /** paint the area of the gen op at recipe index i on the photo */
+  brush(i: number): void;
 };
 
 const noop: Host = {
@@ -56,6 +61,8 @@ const noop: Host = {
   original: () => null,
   loupe: () => null,
   claimScope: () => false,
+  gen: null,
+  brush: () => {},
 };
 
 export const HostContext = createContext<Host>(noop);

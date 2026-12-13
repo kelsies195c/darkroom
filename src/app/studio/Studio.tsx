@@ -5,7 +5,7 @@
 
 import { Renderer } from "@openuidev/react-lang";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { normalizeRecipe, type Op } from "@/engine/ops";
+import { normalizeOp, normalizeRecipe, type Op } from "@/engine/ops";
 import { Pipeline } from "@/engine/pipeline";
 import { computeStats, contextText, type ImageStats } from "@/engine/stats";
 import { ACCEPT, decodeFile, decodeUrl, download, exportImage, fitBitmap } from "@/lib/image";
@@ -24,6 +24,33 @@ import { Pins } from "./Pins";
 import { decodeLook, encodeLook, LINK_PREFIX } from "@/lib/share";
 import { findFaults, type Fault } from "@/engine/faults";
 import type { Img } from "@/engine/cpu";
+import { GenManager, type LayerSpec } from "@/gen/manager";
+import { photoHash } from "@/gen/cache";
+import type { Mask } from "@/gen/mask";
+import { Brush } from "./Brush";
+
+/** the pixels of a bitmap, for the generative layers (composited on the CPU, once per edit) */
+function pixelsOf(b: ImageBitmap): Img {
+  const c = new OffscreenCanvas(b.width, b.height);
+  const g = c.getContext("2d", { willReadFrequently: true })!;
+  g.drawImage(b, 0, 0);
+  const d = g.getImageData(0, 0, b.width, b.height);
+  return { w: d.width, h: d.height, data: d.data };
+}
+
+/** the gen ops of a raw recipe, with their index in it (the rack finds its layer by that index) */
+function genSpecs(raw: unknown): LayerSpec[] {
+  if (!Array.isArray(raw)) return [];
+  const out: LayerSpec[] = [];
+  raw.forEach((r, i) => {
+    if (out.length >= 3 || !r || typeof r !== "object" || (r as { op?: unknown }).op !== "gen") return;
+    const o = normalizeOp(r, i);
+    if (!o || !o.on) return;
+    const p = o.params as Record<string, unknown>;
+    out.push({ i, kind: p.kind === "fill" ? "fill" : "remove", mask: String(p.mask ?? ""), prompt: String(p.prompt ?? ""), seed: Number(p.seed) || 1, strength: Number(p.strength ?? 1) });
+  });
+  return out;
+}
 
 type Replay = { id: string; sample: string; prompt: string; chunks: [number, string][]; follow?: Recording[] };
 const replays = (REPLAYS as unknown as Replay[]).map((r) => ({
@@ -130,6 +157,9 @@ export default function Studio() {
   const stateStore = useMemo(createStateStore, []);
   const abortRef = useRef<AbortController | null>(null);
   const keyRef = useRef(1);
+  const photoRef = useRef<Photo | null>(null);
+  const basePxRef = useRef<Img | null>(null);
+  const [brushing, setBrushing] = useState<{ i: number; mask: Mask } | null>(null);
 
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [look, setLook] = useState<Look | null>(null);
@@ -194,6 +224,27 @@ export default function Studio() {
     [stateStore],
   );
 
+  // the photo's generative layers: they change the source the look renders on
+  const genRef = useRef<GenManager | null>(null);
+  genRef.current ??= new GenManager({
+    base: () => {
+      const ph = photoRef.current;
+      if (!ph) return null;
+      return (basePxRef.current ??= pixelsOf(ph.preview));
+    },
+    apply: (img) => {
+      const p = pipeRef.current;
+      const ph = photoRef.current;
+      if (!p || !ph) return;
+      p.setSource(img ?? ph.preview);
+      requestDrawRef.current();
+    },
+    flash: (m, tone) => flashRef.current(m, tone === "warn" ? "warn" : undefined),
+  });
+  const gen = genRef.current;
+  const flashRef = useRef(flash);
+  flashRef.current = flash;
+
   const subscribeEdited = useCallback((f: () => void) => {
     statsSubs.current.add(f);
     return () => {
@@ -247,6 +298,8 @@ export default function Studio() {
   const requestDraw = useCallback(() => {
     if (!raf.current) raf.current = requestAnimationFrame(draw);
   }, [draw]);
+  const requestDrawRef = useRef(requestDraw);
+  requestDrawRef.current = requestDraw;
 
   useEffect(() => {
     try {
@@ -289,9 +342,12 @@ export default function Studio() {
             old.full.close();
             old.preview.close();
           }
-          return { id: `${name}-${Date.now()}`, name, full, preview, sample };
+          return (photoRef.current = { id: `${name}-${Date.now()}`, name, full, preview, sample });
         });
         p.setSource(preview);
+        basePxRef.current = null;
+        setBrushing(null);
+        void photoHash(pixelsOf(await fitBitmap(full, 256))).then((h) => gen.setPhoto(h, sample));
         // the context the model gets: stats of the untouched photo
         const s = Math.min(1, STATS_EDGE / Math.max(preview.width, preview.height));
         p.render([], { offscreen: true, width: Math.max(1, Math.round(preview.width * s)), height: Math.max(1, Math.round(preview.height * s)) });
@@ -403,6 +459,7 @@ export default function Studio() {
       if (!e.snap.program) {
         setLook(null);
         opsRef.current = [];
+        gen.sync([]);
         requestDraw();
         return;
       }
@@ -450,7 +507,7 @@ export default function Studio() {
         const res = await generate({
           prompt: q,
           base,
-          context: contextRef.current?.text,
+          context: [contextRef.current?.text, gen.snapshot().context && `Segments found on the device: ${gen.snapshot().context}`].filter(Boolean).join("\n"),
           signal: ctrl.signal,
           fetcher: opts.replay ? replayFetcher(opts.replay) : undefined,
           hint: contextRef.current?.stats.suggest,
@@ -639,7 +696,17 @@ export default function Studio() {
           .map((o) => o.op)
           .join(" / ");
         const [res] = await Promise.all([
-          exportImage(photo.full, ops, { format: fmt, quality: 0.92, strip: strip ? { title, detail } : null }),
+          (async () => {
+            // content edits composite onto the full-resolution photo, then the look renders on that
+            if (!gen.hasLayers) return exportImage(photo.full, ops, { format: fmt, quality: 0.92, strip: strip ? { title, detail } : null });
+            const px = gen.compositeOnto(pixelsOf(photo.full));
+            const bmp = await createImageBitmap(new ImageData(px.data as Uint8ClampedArray<ArrayBuffer>, px.w, px.h));
+            try {
+              return await exportImage(bmp, ops, { format: fmt, quality: 0.92, strip: strip ? { title, detail } : null });
+            } finally {
+              bmp.close();
+            }
+          })(),
           new Promise((r) => setTimeout(r, reducedMotion ? 0 : 1400)),
         ]);
         const base = (photo.name.replace(/\.[a-z0-9]+$/i, "") || "photo").replace(/[^\w-]+/g, "-").toLowerCase();
@@ -680,6 +747,7 @@ export default function Studio() {
         titleRef.current = title;
         if (JSON.stringify(next) === JSON.stringify(opsRef.current)) return;
         opsRef.current = next;
+        gen.sync(genSpecs(raw));
         requestDraw();
       },
       stats: () => statsRef.current,
@@ -722,6 +790,10 @@ export default function Studio() {
         const owner = claimsRef.current.get(kind);
         if (owner === undefined) claimsRef.current.set(kind, id);
         return (owner ?? id) === id;
+      },
+      gen,
+      brush(i) {
+        void gen.currentMask(i).then((mask) => mask && setBrushing({ i, mask }));
       },
     }),
     [requestDraw, push, spot, entering, defaults, reducedMotion, targets, stateStore],
@@ -1052,6 +1124,17 @@ export default function Studio() {
             {developing && <div className="develop" aria-hidden />}
             {look?.program && !streaming && !cropped && wipe <= 0.02 && focus && (
               <FocusPuck nx={focus[0]} ny={focus[1]} subscribe={subscribeAll} fields={fieldsRef.current} canvas={() => canvasRef.current} onDone={() => push("Focus point", "control")} />
+            )}
+            {brushing && (
+              <Brush
+                mask={brushing.mask}
+                onCancel={() => setBrushing(null)}
+                onDone={(m) => {
+                  gen.useBrush(brushing.i, m);
+                  setBrushing(null);
+                  push("Painted selection", "control");
+                }}
+              />
             )}
             {photo && (
               <Pins

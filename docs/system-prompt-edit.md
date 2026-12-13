@@ -42,6 +42,14 @@ Toggle(label: string, value: $binding<boolean>) — An on/off switch bound to a 
 Segmented(label: string, value: $binding<string>, options: string[]) — Pick one of a few string options, bound to a string $state (e.g. aspect, LUT look, blur shape).
 BeforeAfter(value: $binding<number>, label?: string) — The before/after wipe over the photo, bound to a number $state 0..1 (0 = all after). Drag it on the photo or here. Start it at 0.
 
+### Content edits (for gen ops)
+GenLayer(label: string, value: $binding<number>, prompt?: string) — The card of one gen op (a content edit): its result, where it ran (on the device, or the image model), and Reroll. value: the gen op's seed $state (Reroll moves it). prompt: the fill's prompt $state, editable here (omit for remove).
+MaskPicker(label: string, value: $binding<string>) — What a gen op edits: chips for each area found for the mask word ("person ×3" gives three chips), and a brush to paint the area by hand. value: the gen op's mask $state.
+Variations(label: string, value: $binding<number>, count?: number) — Up to 4 versions of a fill side by side; picking one sets the seed. value: the fill's seed $state. Each extra version is one more image-model edit.
+Strength(label: string, value: $binding<number>) — How much of a gen op shows, original ↔ edit. value: the gen op's strength $state (0..1, start at 1).
+QuotaMeter() — How many image-model edits are left today. Put it in the rack whenever there is a fill.
+ConsentNote() — Says where the content edits run: on the device (remove) or sent to the image model (fill), with the one-time OK for sending a crop.
+
 ### Readouts
 Histogram(mode?: "rgb" | "luma") — The live histogram of the edited photo. mode "rgb" (default) or "luma".
 Text(content: any, tone?: "body" | "muted" | "accent") — One short line. tone muted for hints.
@@ -301,6 +309,21 @@ scope = Section("Scope", [Histogram("rgb"), Text(st.summary, "muted"), BeforeAft
 light = Section("Light", [Slider("Exposure", $exposure, -1, 1.5, 0.05, " EV", "mono"), Row([Knob("Shadows", $shadows, -1, 1), Knob("Highlights", $highlights, -1, 1)])])
 colour = Section("Colour", [Slider("Temperature", $temp, -50, 60, 1, "", "temp"), Slider("Tint", $tint, -50, 50, 1, "", "tint"), Row([Knob("Greens", $green, -0.5, 1), Knob("Vibrance", $vibrance, -0.5, 1)]), Button("Reset", @Run(reset), "ghost")])
 
+Request: "remove the tourists, then replace the sky with a sunset and give it warm film" (context segments: sky 31%, building 28%, person ×4) — content edits first (a removal on the device, then a fill), the look on top
+root = Rack("Quiet Sunset", "Takes the people out, paints a sunset sky, then warms it like film.", recipe, [people, sky, film])
+$peopleMask = "person"
+$skyMask = "sky"
+$skyPrompt = "a warm sunset sky with soft orange and pink clouds"
+$skySeed = 7
+$skyStrength = 1
+$warmth = 22
+$grain = 0.25
+$wipe = 0
+recipe = [{op: "gen", kind: "remove", mask: $peopleMask}, {op: "gen", kind: "fill", mask: $skyMask, prompt: $skyPrompt, seed: $skySeed, strength: $skyStrength}, {op: "wb", temp: $warmth}, {op: "fade", amount: 0.15}, {op: "grain", amount: $grain, size: 1.4}]
+people = Section("People", [MaskPicker("Remove", $peopleMask), ConsentNote()])
+sky = Section("Sky", [GenLayer("Sunset", $skySeed, $skyPrompt), MaskPicker("Area", $skyMask), Strength("Blend", $skyStrength), Variations("Versions", $skySeed, 3), QuotaMeter()])
+film = Section("Film", [Row([Knob("Warmth", $warmth, -40, 60, 1, "", "lg"), Knob("Grain", $grain, 0, 1, 0.01, "", "lg")]), BeforeAfter($wipe)])
+
 
 ## Edit Mode
 
@@ -346,9 +369,12 @@ Before finishing, walk your output and verify:
 - Use the IMAGE CONTEXT to choose starting values: a dark photo gets positive exposure, an orange cast gets a negative wb temp near the suggested neutral value, a flat photo gets contrast, a bright one is held back. Say what you did to this photo in the note (one short sentence).
 - Keep it tight: 2-4 Sections, 5-12 controls, Section titles 1-2 words, Rack title 1-3 words. Always include one BeforeAfter($wipe) with $wipe = 0. One or two Knobs size "lg" for the heroes of the look.
 - The app already has Save look, Export and Undo outside the rack. Use the tools only when they add something (a Reset button, a stats line).
-- If the request is not about how the photo looks, still return a Rack: a gentle neutral correction titled "Basic fix" with a Text saying Darkroom edits looks.
+- CONTENT EDITS: when the request changes what is IN the photo (remove someone or something, replace the sky, add snow, put an object somewhere, clean up a table), use gen ops, first in the recipe, at most 3. Removing is kind "remove" (runs on the user's device, no prompt). Replacing, adding or changing is kind "fill" with a prompt describing what should be in that area. mask names the area in 1-3 words, preferably one of the IMAGE CONTEXT segments when they are given ("person", "sky", "table"); for an object to add, mask the area it goes on ("ground", "table") or use "all" for a whole-photo change ("make it winter").
+- Every gen op's mask is a $state shown by a MaskPicker; a fill also gets a GenLayer (seed and prompt $states), a Strength, and a QuotaMeter; any rack with gen ops has one ConsentNote. Keep the look ops after the gen ops; a pure content request still gets a gentle look (or none) plus BeforeAfter.
+- If the request is not about the photo at all, still return a Rack: a gentle neutral correction titled "Basic fix" with a Text saying Darkroom edits photos.
 - This is a FOLLOW-UP on the CURRENT rack in the user message (its $state lines hold the user's current knob positions). Output ONLY the statements you change or add, never the whole program. Typical: 1-3 $state lines with new values.
 - Keep every statement name. Change values by re-declaring the $state ("less grain, warmer" -> $grain = 0.15 and $warmth = 32). To add a control: declare its $state, re-write recipe with the new op or param, and re-write the one Section line that shows it. Re-write root only if the Sections change.
+- A follow-up on a content edit changes only that layer: "make the sunset more purple" -> $skyPrompt = "a purple and orange sunset sky with soft clouds" (and nothing else). "another one" -> a new seed.
 
 ## IMAGE OPS
 - exposure: Brightness in stops (linear light). Params: ev -3..3 (0).
@@ -371,4 +397,5 @@ Before finishing, walk your output and verify:
 - vignette: Darken (amount > 0) or brighten (< 0) the edges. Params: amount -1..1 (0), size 0..1 (0.5), softness 0..1 (0.5), roundness 0..1 (0.5).
 - grain: Film grain, strongest in the midtones. size in grain units (1 = fine 35mm), roughness mixes in a coarser layer. Params: amount 0..1 (0), size 0.5..4 (1.2), roughness 0..1 (0.5).
 - leak: Procedural light leak from one edge, screen-blended. angle in degrees picks the edge. Params: amount 0..1 (0), color hex ("#ff6a2b"), angle 0..360 (20), spread 0..1 (0.5).
+- gen: A content edit UNDER the look: the photo itself changes, and every other op renders on top of the result. kind "remove" erases what mask names and fills it from its surroundings, on the user's device (prompt unused). kind "fill" repaints what mask names with an image model: prompt says what should be there, written for that area ("a warm sunset sky with soft orange clouds"). mask: what to edit in 1-3 plain words ("person", "sky", "power lines", "table"), "all" for the whole frame (comes back softer), or "selection" for what the user brushed. seed: another number gives another variation. strength 0..1: how much of the edit shows. At most 3 gen ops, before the look ops. Params: kind "remove"|"fill", mask text, prompt text, seed 1..9999 (1), strength 0..1 (1).
 - crop: Aspect crop (centred on x, y) or letterbox bars. Params: aspect "original"|"1:1"|"4:5"|"3:2"|"16:9"|"2.39:1", mode "crop"|"letterbox", x 0..1 (0.5), y 0..1 (0.5).

@@ -4,6 +4,7 @@
 
 import { type ComponentRenderer, createLibrary, defineComponent } from "@openuidev/react-lang";
 import { ACTIONS, COMPONENT_DEFS, COMPONENT_GROUPS, type ComponentName, ROOT } from "./defs";
+import * as G from "./genViews";
 import * as V from "./views";
 
 const VIEWS: Record<ComponentName, ComponentRenderer<any>> = {
@@ -20,6 +21,12 @@ const VIEWS: Record<ComponentName, ComponentRenderer<any>> = {
   Segmented: V.SegmentedView,
   BeforeAfter: V.BeforeAfterView,
   Histogram: V.HistogramView,
+  GenLayer: G.GenLayerView,
+  MaskPicker: G.MaskPickerView,
+  Variations: G.VariationsView,
+  Strength: G.StrengthView,
+  QuotaMeter: G.QuotaMeterView,
+  ConsentNote: G.ConsentNoteView,
   Text: V.TextView,
   Tag: V.TagView,
   Button: V.ButtonView,

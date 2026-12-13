@@ -59,6 +59,8 @@ const fmtParam = (k: string, p: ParamSpec) => {
       return `${k} wheel {h, s, l}`;
     case "curve":
       return `${k} points`;
+    case "text":
+      return `${k} text`;
   }
 };
 
@@ -115,6 +117,21 @@ recipe = [{op: "exposure", ev: $exposure}, {op: "wb", temp: $temp, tint: $tint},
 scope = Section("Scope", [Histogram("rgb"), Text(st.summary, "muted"), BeforeAfter($wipe)])
 light = Section("Light", [Slider("Exposure", $exposure, -1, 1.5, 0.05, " EV", "mono"), Row([Knob("Shadows", $shadows, -1, 1), Knob("Highlights", $highlights, -1, 1)])])
 colour = Section("Colour", [Slider("Temperature", $temp, -50, 60, 1, "", "temp"), Slider("Tint", $tint, -50, 50, 1, "", "tint"), Row([Knob("Greens", $green, -0.5, 1), Knob("Vibrance", $vibrance, -0.5, 1)]), Button("Reset", @Run(reset), "ghost")])`,
+
+  `Request: "remove the tourists, then replace the sky with a sunset and give it warm film" (context segments: sky 31%, building 28%, person ×4) — content edits first (a removal on the device, then a fill), the look on top
+root = Rack("Quiet Sunset", "Takes the people out, paints a sunset sky, then warms it like film.", recipe, [people, sky, film])
+$peopleMask = "person"
+$skyMask = "sky"
+$skyPrompt = "a warm sunset sky with soft orange and pink clouds"
+$skySeed = 7
+$skyStrength = 1
+$warmth = 22
+$grain = 0.25
+$wipe = 0
+recipe = [{op: "gen", kind: "remove", mask: $peopleMask}, {op: "gen", kind: "fill", mask: $skyMask, prompt: $skyPrompt, seed: $skySeed, strength: $skyStrength}, {op: "wb", temp: $warmth}, {op: "fade", amount: 0.15}, {op: "grain", amount: $grain, size: 1.4}]
+people = Section("People", [MaskPicker("Remove", $peopleMask), ConsentNote()])
+sky = Section("Sky", [GenLayer("Sunset", $skySeed, $skyPrompt), MaskPicker("Area", $skyMask), Strength("Blend", $skyStrength), Variations("Versions", $skySeed, 3), QuotaMeter()])
+film = Section("Film", [Row([Knob("Warmth", $warmth, -40, 60, 1, "", "lg"), Knob("Grain", $grain, 0, 1, 0.01, "", "lg")]), BeforeAfter($wipe)])`,
 ];
 
 const RULES = [
@@ -129,12 +146,15 @@ const RULES = [
   "Use the IMAGE CONTEXT to choose starting values: a dark photo gets positive exposure, an orange cast gets a negative wb temp near the suggested neutral value, a flat photo gets contrast, a bright one is held back. Say what you did to this photo in the note (one short sentence).",
   "Keep it tight: 2-4 Sections, 5-12 controls, Section titles 1-2 words, Rack title 1-3 words. Always include one BeforeAfter($wipe) with $wipe = 0. One or two Knobs size \"lg\" for the heroes of the look.",
   "The app already has Save look, Export and Undo outside the rack. Use the tools only when they add something (a Reset button, a stats line).",
-  "If the request is not about how the photo looks, still return a Rack: a gentle neutral correction titled \"Basic fix\" with a Text saying Darkroom edits looks.",
+  "CONTENT EDITS: when the request changes what is IN the photo (remove someone or something, replace the sky, add snow, put an object somewhere, clean up a table), use gen ops, first in the recipe, at most 3. Removing is kind \"remove\" (runs on the user's device, no prompt). Replacing, adding or changing is kind \"fill\" with a prompt describing what should be in that area. mask names the area in 1-3 words, preferably one of the IMAGE CONTEXT segments when they are given (\"person\", \"sky\", \"table\"); for an object to add, mask the area it goes on (\"ground\", \"table\") or use \"all\" for a whole-photo change (\"make it winter\").",
+  "Every gen op's mask is a $state shown by a MaskPicker; a fill also gets a GenLayer (seed and prompt $states), a Strength, and a QuotaMeter; any rack with gen ops has one ConsentNote. Keep the look ops after the gen ops; a pure content request still gets a gentle look (or none) plus BeforeAfter.",
+  "If the request is not about the photo at all, still return a Rack: a gentle neutral correction titled \"Basic fix\" with a Text saying Darkroom edits photos.",
 ];
 
 const EDIT_RULES = [
   "This is a FOLLOW-UP on the CURRENT rack in the user message (its $state lines hold the user's current knob positions). Output ONLY the statements you change or add, never the whole program. Typical: 1-3 $state lines with new values.",
   "Keep every statement name. Change values by re-declaring the $state (\"less grain, warmer\" -> $grain = 0.15 and $warmth = 32). To add a control: declare its $state, re-write recipe with the new op or param, and re-write the one Section line that shows it. Re-write root only if the Sections change.",
+  "A follow-up on a content edit changes only that layer: \"make the sunset more purple\" -> $skyPrompt = \"a purple and orange sunset sky with soft clouds\" (and nothing else). \"another one\" -> a new seed.",
 ];
 
 const PREAMBLE =
