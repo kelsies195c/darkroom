@@ -53,3 +53,54 @@ A harsh read of Darkroom as a judge would meet it, written after the end-to-end 
   (4.5:1 and up, the red label on the control surface 5.0:1, white on the red button 4.9:1); the green lock icon is
   3.5:1, which is enough for a non-text mark.
 - **The program view is read-only.** You can read the OpenUI Lang the model wrote, with live values, but not edit it.
+
+## Content edits: a judge's pass (branch `generative`)
+
+This is a first-time judge opening the hosted demo with no GPU, then a local run with one. The screenshots are in
+`docs/shots/gen/`.
+
+**What lands.**
+
+- "Remove the tourists" empties the street in about 3 s, in the browser, with a note that says so.
+- The rack the model writes for it is a real OpenUI rack:
+  - chips for each area found;
+  - a brush for what was missed;
+  - a strength;
+  - four versions.
+- A sunset sky lands under a film look that stays fully knob-driven.
+- Undo to the original and redo brings the layer back from the cache, with no new work.
+- Exports are full size with the edit blended in.
+- Saved looks and links drop the edit, so a look still works on any photo.
+
+**Problems a judge would have hit, and what was done.**
+
+1. **Distant people stayed in the photo.** A whole-frame CLIPSeg pass found one blob. Now 12 overlapping tiles plus a
+   lower bar find four areas on the street sample. The brush covers the rest, and the e2e run paints one.
+2. **One big removal crop smeared the bus stop.** Each area is now removed on its own small crop.
+3. **The new sunset came out blue-green.** Colour matching ran over the whole patch. Now it runs only in a narrow band
+   at the seam.
+4. **A ring of the old hedge or grass stayed around the statue and the dog.** Region masks now reach a few px past the
+   edge, and "not dog" masks shrink the subject before inverting it.
+5. **The model removed the dog in order to "put the dog on snow"**, and repainted a whole night street after a
+   removal. The prompt rules fixed both, and the recordings were redone.
+6. **"Remove the chairs" masked the table.** The model picked the nearest word from the scan list. "chair" is now
+   scanned, and the rule says the mask names the thing itself.
+7. **Redo sometimes brought back nothing.** An ask's history entry was read from state one frame late. This bug is
+   older than the content edits; their e2e found it. Entries now carry their own snapshot.
+8. **The brush's "Use selection" did nothing.** The stage's wipe drag caught the pointer. The brush layer now keeps
+   its pointer events.
+9. **A hidden "1 Issue" badge in dev.** ONNX Runtime logged a harmless shape warning as a console error. Its log level
+   is raised.
+10. **Two ONNX runs at once failed** ("Session already started") when the photo summary scan and a removal overlapped.
+    Runs now go through one queue.
+11. **On the hosted demo a fill had nowhere to run.**
+    - The sample fills now replay real recorded results, labelled "Recorded on a local GPU with FLUX.2 klein".
+    - A typed fill on a photo without a recording says how to run it locally, on the layer itself.
+    - Nothing is faked; the e2e run checks that no fill shows as done.
+
+**What stays (said in docs/GENERATIVE.md).**
+
+- CLIPSeg's 352 px masks are coarse. The harbour lighthouse keeps a thin ring of old sky.
+- An added object follows its prompt loosely: the tulip vase can come back without tulips.
+- A large removal leaves a smooth patch.
+- A visitor to the hosted demo can't make a new fill. That is the honest cost of running fills only on a local GPU.
