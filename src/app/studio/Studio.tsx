@@ -105,15 +105,6 @@ function FocusPuck({ nx, ny, subscribe, fields, canvas, onDone }: { nx: string; 
   );
 }
 
-// A china-marker loop around the current frame, drawn when the frame is picked (as on a contact sheet).
-function GreasePencil() {
-  return (
-    <svg className="grease" viewBox="0 0 120 84" preserveAspectRatio="none" aria-hidden>
-      <path d="M62 6 C 96 4, 116 16, 114 42 C 112 70, 86 80, 56 78 C 24 76, 5 64, 6 40 C 7 18, 30 5, 66 9 C 80 11, 90 14, 96 19" pathLength={1} />
-    </svg>
-  );
-}
-
 export default function Studio() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -1141,20 +1132,13 @@ export default function Studio() {
           </form>
 
           <nav className="strip" aria-label="History">
-            <span className="strip-ed" aria-hidden>
-              DARKROOM 400 SAFETY FILM
-            </span>
             <ol>
               {history.map((h, i) => (
                 <li key={h.id}>
                   <button type="button" className="frame" aria-current={i === cursor || undefined} data-future={i > cursor || undefined} onClick={() => goTo(i)} title={h.label}>
-                    <span className="frame-no" aria-hidden>
-                      ▸ {i + 1}A
-                    </span>
                     <span className="frame-pic">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       {h.thumb ? <img src={h.thumb} alt="" /> : <span className="frame-ph" />}
-                      {i === cursor && <GreasePencil key={h.id} />}
                     </span>
                     <span className="frame-l">{h.label}</span>
                   </button>
@@ -1163,7 +1147,6 @@ export default function Studio() {
               {working && (
                 <li aria-hidden>
                   <span className="frame frame-next">
-                    <span className="frame-no">▸ {history.length + 1}A</span>
                     <span className="frame-pic">
                       <span className="frame-ph" />
                     </span>
@@ -1172,7 +1155,7 @@ export default function Studio() {
                 </li>
               )}
               <li className="strip-roll" aria-hidden>
-                <Roll mood={mood} size={54} />
+                <Roll mood={mood} size={46} />
               </li>
             </ol>
           </nav>

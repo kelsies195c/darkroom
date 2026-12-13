@@ -110,9 +110,9 @@ Decisions made while building, and why. Things that could not be done are at the
 - While the model works the print sits under the safelight (a red multiply wash). When a look lands, a fresh sheet
   comes up out of white paper and the lights go on (1.5 s). Only when a look lands, never on a knob turn or undo;
   skipped under reduced motion.
-- The film strip is a negative: amber frame numbers and stock name, a china-marker loop drawn around the current
-  frame (as on a contact sheet), a pending frame "developing" while the model works, and Roll at the end of the
-  roll as a sticker (a paper outline keeps his dark caps off the dark base).
+- History is a drying line, not a dark film strip: the strip was a heavy dark band, mostly empty, in a light
+  room. Each state is a small print pegged to a sagging wire; the current one has the red peg and lifts a little,
+  a new one swings on, the next one waits pink "in the tray" while the model works, and Roll stands at the end.
 - Red now means safelight/attention only; static labels ("Adjust") went to ink, the calls counter to amber.
 
 ## Demo film

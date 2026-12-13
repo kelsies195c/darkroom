@@ -1100,139 +1100,127 @@ kbd {
   color: var(--ash);
 }
 .strip {
-  width: 100%;
   position: relative;
-  padding: 11px 0;
-  background: var(--film);
-  border-radius: 6px 6px 0 0;
+  width: 100%;
+  margin-top: 4px;
 }
-/* the sprocket holes */
-.strip::before,
-.strip::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 5px;
-  background-image: repeating-linear-gradient(90deg, transparent 0 7px, #efe5d4 7px 15px);
-  -webkit-mask: linear-gradient(90deg, transparent, #000 2%, #000 98%, transparent);
-  mask: linear-gradient(90deg, transparent, #000 2%, #000 98%, transparent);
-}
-.strip::before {
-  top: 3px;
-}
-.strip::after {
-  bottom: 3px;
-}
+/* the drying line: history hangs on a wire, a print per state, pegged at the top */
 .strip ol {
   list-style: none;
   margin: 0;
-  padding: 8px 22px 10px;
+  padding: 12px 18px 10px;
   display: flex;
-  gap: 18px;
+  align-items: flex-start;
+  gap: 22px;
   overflow-x: auto;
   scrollbar-width: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 10' preserveAspectRatio='none'%3E%3Cpath d='M0 1 Q50 9 100 1' fill='none' stroke='%237a6656' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 6px / 100% 12px no-repeat;
 }
 .frame {
   display: grid;
-  gap: 3px;
+  justify-items: center;
+  gap: 6px;
   width: 92px;
   padding: 0;
   border: 0;
   background: none;
-  text-align: left;
-}
-.frame img,
-.frame-ph {
-  width: 92px;
-  height: 58px;
-  object-fit: cover;
-  display: block;
-  border-radius: 2px;
-  background: #1c1715;
-  outline: 1px solid #241e1c;
-  transition: opacity 0.2s;
+  text-align: center;
+  cursor: pointer;
 }
 .frame-pic {
   position: relative;
   display: block;
+  padding: 4px 4px 9px;
+  background: #fffcf6;
+  border-radius: 1px;
+  box-shadow: 0 1px 0 var(--edge), 0 6px 12px -4px var(--shade);
+  transform: rotate(var(--tilt, -1.2deg));
+  transform-origin: 50% 0;
+  transition: transform 0.35s var(--spring), box-shadow 0.25s;
 }
-/* film edge printing: frame numbers and the stock name in amber, as on a real negative */
-.frame-no {
-  font: 500 9.5px/1 var(--f-mono);
-  color: #e3a33b;
-  opacity: 0.85;
+li:nth-child(even) > .frame .frame-pic {
+  --tilt: 1deg;
 }
-.strip-ed {
+.frame:hover .frame-pic {
+  transform: rotate(0deg) translateY(1px);
+}
+.frame img,
+.frame-ph {
+  width: 84px;
+  height: 52px;
+  object-fit: cover;
+  display: block;
+  background: #e9ddca;
+}
+/* the peg */
+.frame-pic::before {
+  content: "";
   position: absolute;
-  right: 18px;
-  bottom: 11px;
-  font: 500 9.5px/1 var(--f-mono);
-  color: #e3a33b;
-  opacity: 0.55;
-  pointer-events: none;
+  top: -9px;
+  left: 50%;
+  width: 7px;
+  height: 17px;
+  margin-left: -3.5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #b88a5a 0 46%, #8a6440 46% 54%, #c99a68 54%);
+  box-shadow: 0 1px 1px rgba(60, 40, 20, 0.3);
 }
-/* the china-marker loop around the current frame */
-.grease {
-  position: absolute;
-  inset: -7px -9px;
-  width: calc(100% + 18px);
-  height: calc(100% + 14px);
-  overflow: visible;
-  pointer-events: none;
+/* the print you are looking at: a red peg, lifted off the line a touch */
+.frame[aria-current] .frame-pic {
+  transform: rotate(0deg) translateY(2px) scale(1.06);
+  box-shadow: 0 1px 0 var(--edge), 0 10px 18px -6px rgba(74, 50, 30, 0.35);
 }
-.grease path {
-  fill: none;
-  stroke: #ee4a2c;
-  stroke-width: 3.2;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-  animation: grease 0.45s cubic-bezier(0.3, 0.7, 0.4, 1) both;
-  filter: drop-shadow(0 0 0.5px #ee4a2c);
-}
-@keyframes grease {
-  from {
-    stroke-dashoffset: 1;
-  }
-}
-.frame-next .frame-ph {
-  background: radial-gradient(circle at 50% 60%, rgba(220, 63, 40, 0.55), #1c1715 70%);
-  animation: tray 1.6s ease-in-out infinite;
-}
-.frame-next .frame-l {
-  color: #e3a33b;
-}
-@keyframes tray {
-  50% {
-    opacity: 0.55;
-  }
-}
-.strip-roll {
-  align-self: center;
-  margin-left: 2px;
-  flex: none;
-}
-/* a sticker on the film: a paper outline keeps his dark caps off the dark base */
-.strip-roll .roll {
-  filter: drop-shadow(1.5px 0 0 #f3e7d4) drop-shadow(-1.5px 0 0 #f3e7d4) drop-shadow(0 1.5px 0 #f3e7d4) drop-shadow(0 -1.5px 0 #f3e7d4);
+.frame[aria-current] .frame-pic::before {
+  background: linear-gradient(90deg, #dc3f28 0 46%, #a52d1a 46% 54%, #e4553d 54%);
 }
 .frame[data-future] {
-  opacity: 0.4;
+  opacity: 0.45;
 }
 .frame-l {
-  font-size: 10.5px;
-  color: #bfae9c;
+  max-width: 92px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--ash);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .frame[aria-current] .frame-l {
-  color: #fff3e6;
+  color: var(--steel);
+  font-weight: 500;
 }
-li:last-child > .frame:not([aria-current]) img {
-  animation: rise 400ms var(--spring);
+/* a new print swings onto the line */
+li:last-child > .frame .frame-pic {
+  animation: hang 0.7s var(--spring);
+}
+@keyframes hang {
+  from {
+    transform: translateY(-14px) rotate(-7deg);
+    opacity: 0;
+  }
+}
+/* the next print, still in the tray */
+.frame-next .frame-ph {
+  background: #f3d6c8;
+  animation: tray 1.6s ease-in-out infinite;
+}
+@keyframes tray {
+  50% {
+    background: #e9a08c;
+  }
+}
+.strip-roll {
+  align-self: center;
+  flex: none;
+  margin-top: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .frame-pic,
+  li:last-child > .frame .frame-pic,
+  .frame-next .frame-ph {
+    animation: none;
+    transition: none;
+  }
 }
 
 /* ------------------------------------------------------------------ rack column */
