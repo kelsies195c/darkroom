@@ -543,18 +543,11 @@ export default function Studio() {
     }
   }, [photo?.sample, playReplay, openSample]);
 
-  // a follow-up chip under a recorded look plays the recorded follow-up; typed text goes to the model
-  const followChip = (text: string) => {
-    const rp = lookRef.current?.replayId ? replays.find((r) => r.id === lookRef.current!.replayId) : null;
-    const f = rp?.follow?.find((x) => norm(x.prompt) === norm(text));
-    if (f) return void run(text, { replay: f, replayId: rp!.id });
-    submit(text);
-  };
-
   const submit = (text: string) => {
     const rp = lookRef.current?.replayId ? replays.find((r) => r.id === lookRef.current!.replayId) : null;
     const f = rp?.follow?.find((x) => norm(x.prompt) === norm(text));
-    if (f && live !== true) return void run(text, { replay: f, replayId: rp!.id });
+    // the recorded follow-up of a recorded look, typed as is: play the recording (0 calls), as the chips used to
+    if (f) return void run(text, { replay: f, replayId: rp!.id });
     const r = !lookRef.current?.program ? replays.find((x) => norm(x.prompt) === norm(text) && x.sample === photo?.sample) : null;
     if (r && live !== true) return void run(r.prompt, { replay: r, replayId: r.id });
     void run(text);
@@ -1091,16 +1084,6 @@ export default function Studio() {
         </div>
 
         <div className="dock">
-          {followChips.length > 0 && look?.program && !streaming && !busy && (
-            <div className="follow-chips">
-              <span className="follow-l">Recorded follow-ups</span>
-              {followChips.map((f) => (
-                <button key={f} type="button" className="follow-chip" onClick={() => followChip(f)}>
-                  {f}
-                </button>
-              ))}
-            </div>
-          )}
           <form
             className="ask"
             onSubmit={(e) => {

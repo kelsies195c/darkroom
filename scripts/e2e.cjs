@@ -122,7 +122,8 @@ async function settle(page) {
   const follow = film.follow && film.follow[0];
   if (follow) {
     const knobsBefore = await page.$$eval(".knob-dial, .fader input", (els) => els.map((e) => e.getAttribute("aria-valuenow") ?? e.value));
-    await page.locator(".follow-chip", { hasText: follow.prompt }).click();
+    await page.fill(".ask input", follow.prompt);
+    await page.press(".ask input", "Enter");
     await page.waitForTimeout(600);
     await page.screenshot({ path: path.join(OUT, "followup-spotlight-1440.jpg"), type: "jpeg", quality: 82 });
     await settle(page);

@@ -1024,30 +1024,6 @@ kbd {
   gap: 8px;
   padding: 0 28px;
 }
-.follow-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-.follow-l {
-  margin-right: 4px;
-  color: var(--ash);
-  font-size: 12px;
-}
-.follow-chip {
-  padding: 5px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--edge);
-  background: var(--wall-2);
-  font-size: 12.5px;
-  color: var(--steel-2);
-  transition: border-color 0.2s, color 0.2s;
-}
-.follow-chip:hover {
-  border-color: var(--edge-2);
-  color: var(--steel);
-}
 .ask {
   display: flex;
   align-items: stretch;
@@ -2094,8 +2070,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   }
   .hide-sm,
   .calls-l,
-  .edge-r,
-  .follow-l {
+  .edge-r {
     display: none;
   }
   .calls {
