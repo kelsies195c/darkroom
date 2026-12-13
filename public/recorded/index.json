@@ -404,5 +404,69 @@
    "h": 1
   },
   "ms": 9388
+ },
+ {
+  "sample": "street",
+  "kind": "remove",
+  "mask": "person",
+  "prompt": "",
+  "seed": 1,
+  "file": "street-tourists-1-a22cbf50",
+  "rect": {
+   "x": 0.065,
+   "y": 0.6172638436482085,
+   "w": 0.935,
+   "h": 0.2923452768729642
+  },
+  "ms": 24670,
+  "chips": [
+   {
+    "id": "person-0",
+    "word": "person",
+    "area": 0.040123805526859506
+   },
+   {
+    "id": "person-1",
+    "word": "person",
+    "area": 0.006002631069214876
+   },
+   {
+    "id": "person-2",
+    "word": "person",
+    "area": 0.00026028215392561984
+   },
+   {
+    "id": "person-3",
+    "word": "person",
+    "area": 0.00024615831611570247
+   }
+  ]
+ },
+ {
+  "sample": "night",
+  "kind": "remove",
+  "mask": "person",
+  "prompt": "",
+  "seed": 1,
+  "file": "night-crowd-1-a22cbf50",
+  "rect": {
+   "x": 0,
+   "y": 0.7551605504587156,
+   "w": 1,
+   "h": 0.20928899082568808
+  },
+  "ms": 12734,
+  "chips": [
+   {
+    "id": "person-0",
+    "word": "person",
+    "area": 0.14629874741735538
+   },
+   {
+    "id": "person-1",
+    "word": "person",
+    "area": 0.0028469621642561982
+   }
+  ]
  }
 ]

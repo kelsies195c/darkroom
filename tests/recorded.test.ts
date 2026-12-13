@@ -31,4 +31,18 @@ describe("recorded fills", () => {
     }
     expect(fills).toBeGreaterThanOrEqual(6);
   });
+
+  it("every removal a recorded look asks for has a recording with its area chips (the hosted demo runs no model)", () => {
+    let removals = 0;
+    for (const look of REPLAYS as any[]) {
+      const ops = (evaluateProgram(extractProgram(text(look.chunks))).raw ?? []) as any[];
+      for (const op of ops.filter((o) => o.op === "gen" && o.kind === "remove")) {
+        removals++;
+        const hit = (RECORDED as any[]).find((r) => r.kind === "remove" && r.sample === look.sample && norm(r.mask) === norm(op.mask) && r.seed === (Number(op.seed) || 1));
+        expect(hit, `${look.id}: ${op.mask}`).toBeTruthy();
+        expect(hit.chips?.length, look.id).toBeGreaterThan(0);
+      }
+    }
+    expect(removals).toBeGreaterThanOrEqual(2);
+  });
 });

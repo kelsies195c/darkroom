@@ -108,16 +108,18 @@ holds that lock while it runs.
 
 ## The hosted demo
 
-The hosted demo has no GPU:
+The hosted demo has no GPU and no text model, so it is replay-only (`replayOnly` in `src/gen/manager.ts`: GET
+`/api/gen` says neither a GPU nor a live model is there):
 
-- **Removal and word masks run live**, in the visitor's browser.
-- **Fills on the sample photos replay results recorded on a local GPU** with the same model.
-  - They are labelled "Recorded on a local GPU with FLUX.2 klein. Run it locally to fill your own photos."
-  - Each sample has 4 recorded versions.
+- **Nothing runs a model in the browser either.** No word-mask scan, no SAM, no MI-GAN: their files are never fetched.
+- **Fills and removals replay results recorded on a local GPU** with the same model, with the areas found then.
+  - They are labelled "Recorded on a local GPU with FLUX.2 klein. Run it locally to edit your own photos."
+  - Each fill has 4 recorded versions.
   - The recordings are in `public/recorded/`; `scripts/record-fills.cjs` makes them.
-- **Removals are not recorded.** Only fills replay from `public/recorded/`; "remove the tourists" runs MI-GAN in the
-  visitor's browser, so its result differs from the film's, which ran on a local GPU.
-- **A typed fill gets a rack, not an error.** With no `DARKROOM_GEN_URL` the system prompt adds one rule
+- **The prompt is a note** that the demo replays recorded edits; a look's recorded follow-ups are buttons there. Paint,
+  Reroll and picking areas need a live model and are hidden or fixed. Knobs, undo, the wipe, saved looks and batch work.
+- **With a text model but no GPU** (a local run without `DARKROOM_GEN_URL`), removal and word masks run in the
+  browser, and a typed fill gets a rack, not an error. With no `DARKROOM_GEN_URL` the system prompt adds one rule
   (`NO_FILL_RULE` in `src/rack/prompt.ts`, repeated next to the request): no fill ops; build the look part of the
   request, with a rack note saying that generative fill needs a local GPU and that the samples' Content edits show
   recorded fills. Darkroom never shows a

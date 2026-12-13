@@ -22,7 +22,7 @@ import { Icon } from "./Icon";
 import { Roll, type Mood } from "./Roll";
 import { decodeLook, encodeLook, LINK_PREFIX } from "@/lib/share";
 import type { Img } from "@/engine/cpu";
-import { GenManager, type LayerSpec } from "@/gen/manager";
+import { GenManager, type LayerSpec, replayOnly } from "@/gen/manager";
 import { photoHash } from "@/gen/cache";
 import type { Mask } from "@/gen/mask";
 import { Brush } from "./Brush";
@@ -242,6 +242,8 @@ export default function Studio() {
     flash: (m, tone) => flashRef.current(m, tone === "warn" ? "warn" : undefined),
   });
   const gen = genRef.current;
+  // the hosted demo (no live text model, no GPU) only replays recordings: no prompt, no model in the browser
+  const replayMode = replayOnly(useSyncExternalStore(gen.subscribe, () => gen.snapshot().endpoint, () => null));
   // tests and recordings read the layers from here
   if (typeof window !== "undefined") (window as unknown as { __darkroomGen?: GenManager }).__darkroomGen = gen;
   const flashRef = useRef(flash);
@@ -321,6 +323,7 @@ export default function Studio() {
       .then((r) => r.json())
       .then((d) => setLive(!!d.live))
       .catch(() => setLive(false));
+    void genRef.current?.refreshEndpoint();
     setPresets(loadPresets());
     return () => {
       ro.disconnect();
@@ -1168,6 +1171,22 @@ export default function Studio() {
         </div>
 
         <div className="dock">
+          {replayMode ? (
+            <div className="ask ask-replay" role="note">
+              <span className="ask-mode">Replay</span>
+              {look?.program && followChips.length ? (
+                <div className="ask-follow" aria-label="Recorded follow-ups">
+                  {followChips.map((f) => (
+                    <button key={f} type="button" className="mask-chip" onClick={() => submit(f)} disabled={!!busy}>
+                      “{f}”
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="ask-note">This hosted demo replays recorded edits. Run it locally for live looks (README).</p>
+              )}
+            </div>
+          ) : (
           <form
             className="ask"
             onSubmit={(e) => {
@@ -1197,6 +1216,7 @@ export default function Studio() {
               </button>
             )}
           </form>
+          )}
 
           <nav className="strip" aria-label="History">
             <ol>
@@ -1269,7 +1289,9 @@ export default function Studio() {
               <div className="hello">
                 <Roll mood={mood} size={84} />
                 <p className="bubble">
-                  Hi, I&apos;m Roll. Tell me how this photo should feel, and I&apos;ll develop it and hand you the controls.
+                  {replayMode
+                    ? "Hi, I'm Roll. Pick a recorded look below. The knobs it hands you are live."
+                    : "Hi, I'm Roll. Tell me how this photo should feel, and I'll develop it and hand you the controls."}
                 </p>
               </div>
               <h2>From the film</h2>
@@ -1301,7 +1323,7 @@ export default function Studio() {
                 ))}
               </ul>
               <h2>Content edits</h2>
-              <p>Removal runs right here in your browser. Fills were recorded on a local GPU with FLUX.2 klein.</p>
+              <p>{replayMode ? "Recorded on a local GPU with FLUX.2 klein." : "Removal runs right here in your browser. Fills were recorded on a local GPU with FLUX.2 klein."}</p>
               <ul className="try" aria-label="Recorded content edits">
                 {replays.filter((r) => r.gen && !FILM.includes(r.id)).map((r) => (
                   <li key={r.id}>

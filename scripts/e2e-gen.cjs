@@ -53,12 +53,17 @@ async function replay(page, id, fresh = false) {
   const page = await ctx.newPage();
   page.on("pageerror", (e) => console.log("pageerror:", e.message));
   const endpoint = await (await fetch(`${URL}/api/gen`)).json();
-  report.mode = endpoint.local ? "local GPU endpoint" : "no endpoint (hosted demo)";
+  // no GPU and no live text model (the hosted demo): replay only, nothing may run or fetch a model
+  const replayOnly = !endpoint.local && !endpoint.live;
+  report.mode = endpoint.local ? "local GPU endpoint" : replayOnly ? "replay only (hosted demo)" : "live text model, no GPU";
   console.log("mode:", report.mode);
-  // a removal runs on the local GPU when one is connected, in the browser otherwise
-  const where = endpoint.local ? "local" : "device";
-  const whereName = endpoint.local ? "on the local GPU" : "on the device";
-  const whereText = endpoint.local ? "local GPU" : "On your device";
+  const modelRequests = [];
+  ctx.on("request", (r) => /huggingface\.co|\.onnx|ort-wasm|:7870\//.test(r.url()) && modelRequests.push(r.url()));
+  // a removal runs on the local GPU when one is connected, is replayed from its recording on the hosted demo, and
+  // runs in the browser otherwise
+  const where = endpoint.local ? "local" : replayOnly ? "recorded" : "device";
+  const whereName = endpoint.local ? "on the local GPU" : replayOnly ? "from its recording" : "on the device";
+  const whereText = endpoint.local ? "local GPU" : replayOnly ? "Recorded on a local GPU" : "On your device";
 
   // ---- removal
   for (const id of ["street-tourists", "night-crowd"]) {
@@ -73,8 +78,12 @@ async function replay(page, id, fresh = false) {
     }
   }
 
-  // a typed request to the live model on a third photo
-  {
+  // a typed request to the live model on a third photo; the replay-only demo has a note where the prompt is
+  if (replayOnly) {
+    await page.goto(URL, { waitUntil: "load" });
+    await page.waitForSelector(".ask-note");
+    ok("replay only: a note where the prompt is, no input to fail", !(await page.$(".ask input")) && /replays recorded edits/.test(await page.textContent(".ask-note")));
+  } else {
     await page.goto(URL, { waitUntil: "load" });
     await page.click("text=Photos");
     await page.click('.photo-pick img[src*="/indoor.jpg"]');
@@ -103,7 +112,8 @@ async function replay(page, id, fresh = false) {
   ok("redo brings it back from the cache", (await hasLayers(page)) && back[0].status === "done", back);
 
   // paint what the word mask missed (the two people left of the middle), then use the selection
-  {
+  if (replayOnly) ok("replay only: no Paint (painting needs a live model)", !(await page.$(".mask-chip[data-brush]")));
+  else {
     await page.click(".mask-chip[data-brush]");
     await page.waitForSelector(".brush-canvas");
     const r = await page.locator(".brush-canvas").boundingBox();
@@ -145,8 +155,11 @@ async function replay(page, id, fresh = false) {
     await page.goto(`${URL}/?replay=street-90s`, { waitUntil: "load", timeout: 120000 });
     await page.waitForSelector(".rack-foot", { timeout: 120000 });
     await page.waitForTimeout(1200);
-    await page.fill(".ask input", "add a vignette I can control");
-    await page.keyboard.press("Enter");
+    if (replayOnly) await page.click('.ask-follow button:has-text("add a vignette I can control")');
+    else {
+      await page.fill(".ask input", "add a vignette I can control");
+      await page.keyboard.press("Enter");
+    }
     await page.waitForFunction(() => document.querySelector(".rack")?.textContent.includes("Vignette"), null, { timeout: 60000 });
     ok("the film's vignette follow-up replays with 0 model calls", (await page.textContent(".calls-n")).trim() === "0");
   }
@@ -182,6 +195,7 @@ async function replay(page, id, fresh = false) {
       }
     }
     // a fill asked for with no GPU behind the server: the look part and one honest line, no fill op, no fake result
+    if (!replayOnly) {
     await page.goto(URL, { waitUntil: "load" });
     await page.click("text=Photos");
     await page.click('.photo-pick img[src*="/street.jpg"]');
@@ -194,6 +208,32 @@ async function replay(page, id, fresh = false) {
     ok("typed fill without a GPU: no fill op, the rack says fills need a local GPU", !l.some((x) => x.kind === "fill") && /needs a local GPU/i.test(await page.textContent(".rack")), l);
     ok("and no fill was faked", !(await page.evaluate(() => window.__darkroomGen.snapshot().layers.some((x) => x.spec.kind === "fill" && x.status === "done"))));
     await shot(page, { path: path.join(OUT, "fill-needs-gpu-1440.png") });
+    }
+  }
+
+  // ---- replay only: every example of the film and the content edits plays from recordings, with no model anywhere
+  if (replayOnly) {
+    const lists = ['ul[aria-label="From the film"]', 'ul[aria-label="Recorded content edits"]'];
+    let n = 0;
+    const bad = [];
+    for (const list of lists) {
+      await page.goto(URL, { waitUntil: "load" });
+      await page.waitForSelector(`${list} li`);
+      const count = await page.locator(`${list} li`).count();
+      for (let k = 0; k < count; k++) {
+        await page.goto(URL, { waitUntil: "load" });
+        await page.waitForSelector(`${list} li button:not([disabled])`);
+        await page.locator(`${list} li button`).nth(k).click();
+        await page.waitForSelector(".rack-foot", { timeout: 120000 });
+        const gen = await page.evaluate(() => window.__darkroomGen.snapshot().layers.length > 0);
+        if (gen) await settled(page, 60000);
+        const l = gen ? await layers(page) : [];
+        if (l.some((x) => x.status !== "done" || x.source !== "recorded")) bad.push(l);
+        n++;
+      }
+    }
+    ok(`replay only: all ${n} examples play from recordings`, n >= 10 && !bad.length, bad);
+    ok("replay only: no model was fetched or run (no huggingface.co, .onnx or onnx runtime request)", !modelRequests.length, modelRequests.slice(0, 5));
   }
 
   // ---- 390 px

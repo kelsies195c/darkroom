@@ -1,16 +1,16 @@
 {
   "url": "http://localhost:3230",
-  "mode": "no endpoint (hosted demo)",
+  "mode": "replay only (hosted demo)",
   "checks": {
-    "street-tourists: removal ran on the device": {
+    "street-tourists: removal ran from its recording": {
       "pass": true,
       "detail": [
         {
           "kind": "remove",
           "mask": "person",
           "status": "done",
-          "source": "device",
-          "ms": 2993,
+          "source": "recorded",
+          "ms": 24670,
           "chips": 4,
           "error": null
         }
@@ -25,15 +25,15 @@
         "chips": 4
       }
     },
-    "night-crowd: removal ran on the device": {
+    "night-crowd: removal ran from its recording": {
       "pass": true,
       "detail": [
         {
           "kind": "remove",
           "mask": "person",
           "status": "done",
-          "source": "device",
-          "ms": 3921,
+          "source": "recorded",
+          "ms": 12734,
           "chips": 2,
           "error": null
         }
@@ -42,19 +42,8 @@
     "night-crowd: the rack says so": {
       "pass": true
     },
-    "typed removal (live model) ran on the device": {
-      "pass": true,
-      "detail": [
-        {
-          "kind": "remove",
-          "mask": "chair",
-          "status": "done",
-          "source": "device",
-          "ms": 4381,
-          "chips": 4,
-          "error": null
-        }
-      ]
+    "replay only: a note where the prompt is, no input to fail": {
+      "pass": true
     },
     "undo to the original drops the layer": {
       "pass": true
@@ -66,14 +55,14 @@
           "kind": "remove",
           "mask": "person",
           "status": "done",
-          "source": "device",
-          "ms": 2993,
+          "source": "recorded",
+          "ms": 24670,
           "chips": 4,
           "error": null
         }
       ]
     },
-    "a painted selection is removed on the device": {
+    "replay only: no Paint (painting needs a live model)": {
       "pass": true
     },
     "export with a removal is full resolution": {
@@ -128,7 +117,7 @@
           "status": "done",
           "source": "recorded",
           "ms": 10685,
-          "chips": 0,
+          "chips": 1,
           "error": null
         }
       ]
@@ -157,7 +146,7 @@
           "status": "done",
           "source": "recorded",
           "ms": 10884,
-          "chips": 0,
+          "chips": 1,
           "error": null
         }
       ]
@@ -174,7 +163,7 @@
           "status": "done",
           "source": "recorded",
           "ms": 14227,
-          "chips": 0,
+          "chips": 1,
           "error": null
         }
       ]
@@ -182,12 +171,13 @@
     "street-sky: labelled as recorded": {
       "pass": true
     },
-    "typed fill without a GPU: no fill op, the rack says fills need a local GPU": {
+    "replay only: all 11 examples play from recordings": {
       "pass": true,
       "detail": []
     },
-    "and no fill was faked": {
-      "pass": true
+    "replay only: no model was fetched or run (no huggingface.co, .onnx or onnx runtime request)": {
+      "pass": true,
+      "detail": []
     },
     "390: the removal's area chips are there (from the cache too)": {
       "pass": true
@@ -195,12 +185,12 @@
   },
   "timings": {
     "street-tourists": {
-      "total": 21390,
-      "removal": 2993
+      "total": 6965,
+      "removal": 24670
     },
     "night-crowd": {
-      "total": 17915,
-      "removal": 3921
+      "total": 5574,
+      "removal": 12734
     }
   }
 }

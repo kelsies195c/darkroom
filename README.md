@@ -2,7 +2,7 @@
 
 Ask for a look. Get the controls for it.
 
-**Try it live: [master.d1irw2e58xkecg.amplifyapp.com](https://master.d1irw2e58xkecg.amplifyapp.com)** (no GPU there: looks, masks and removal run live; fills on the samples are recorded).
+**Try it live: [master.d1irw2e58xkecg.amplifyapp.com](https://master.d1irw2e58xkecg.amplifyapp.com)**. The hosted demo is replay-only (recorded model replies and edits, live knobs); live runs are local.
 
 Darkroom is a photo editor in the browser. Drop in a photo and ask for a look in plain words: "make it look like a
 90s film photo", "cinematic and moody, teal shadows", "fix this dark, orange indoor shot". The photo changes at once,
@@ -36,7 +36,7 @@ More than knobs:
 
 ## Try it
 
-- **Live:** https://master.d1irw2e58xkecg.amplifyapp.com (Amplify, builds from `master`)
+- **Live:** https://master.d1irw2e58xkecg.amplifyapp.com (Amplify, builds from `master`). Replay-only; live runs are local.
 - **Demo film (61 s):** `video/out/darkroom-demo.mp4`, beat list in [`video/FILM.md`](video/FILM.md)
 - **Locally:**
 
@@ -141,10 +141,10 @@ photo ─▶ decode (EXIF orientation) ─▶ WebGL2 pipeline ◀── recipe  
 | Removal | your browser, or your own GPU when one is connected | MI-GAN (MIT), or FLUX.2 [klein] 4B |
 | Generative fill | your own GPU, through `scripts/gen-local.sh` | FLUX.2 [klein] 4B (Apache-2.0) |
 
-- **On the hosted demo**, removal and masks run live. Fills on the sample photos replay results recorded on a local GPU
-  with the same model, and they are labelled as recorded. The rack's first list, "From the film", holds every look and
-  edit the demo film shows (the street sky and the vignette follow-up included), so they can all be replayed there. Asked for a new fill there, the model builds the look part
-  and says in one line that fills need a local GPU.
+- **On the hosted demo** nothing runs a model: no text model, and no word-mask, SAM or MI-GAN download. Every
+  example replays the model's recorded reply and the fills and removals recorded on a local GPU with the same model,
+  labelled as recorded. The rack's first list, "From the film", holds every look and edit the demo film shows. Knobs,
+  undo, the wipe, saved looks and batch work there; the prompt is a note that live runs are local.
 - **To fill your own photos, and remove with FLUX:**
   1. Run `scripts/gen-local.sh` once its weights are in place.
   2. Start Darkroom with `DARKROOM_GEN_URL=http://127.0.0.1:7861`.
@@ -162,7 +162,7 @@ is connected) sends a crop around the area to your own local GPU endpoint, nowhe
 
 ## Tests
 
-`npm test`: 99 vitest tests (30 of them need the headless browser). Every op's shader is compared with its CPU reference on small images in headless Chromium
+`npm test`: 100 vitest tests (30 of them need the headless browser). Every op's shader is compared with its CPU reference on small images in headless Chromium
 (set `DARKROOM_PLAYWRIGHT` to a Playwright module path; skipped otherwise), plus the guard, the self-heal, the
 prompt being up to date, a preset round trip with 0 model calls, a follow-up edit, the rate limiter, share links, the $state map, and the
 content edits: mask grow/feather/blend against CPU references, `on <surface>` masks, the 768 → 1024 px crop sizes,

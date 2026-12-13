@@ -912,6 +912,27 @@ kbd {
 .ask:focus-within {
   border-color: var(--safelight-2);
 }
+.ask-replay {
+  align-items: center;
+}
+.ask-note {
+  flex: 1;
+  margin: 0;
+  padding: 0 14px;
+  font: 500 14px/1.3 var(--f-ui);
+  color: var(--ash);
+}
+.ask-follow {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  padding: 0 10px;
+  overflow-x: auto;
+}
+.ask-follow .mask-chip {
+  color: var(--steel);
+  white-space: nowrap;
+}
 .ask-mode {
   display: flex;
   align-items: center;

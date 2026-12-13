@@ -11,7 +11,8 @@ const MAX_BYTES = 4_000_000;
 const queue = serial();
 
 export async function GET() {
-  return Response.json({ local: !!fromEnv(), model: MODEL });
+  // live: a text model is set up too; without either, the browser only replays recordings
+  return Response.json({ local: !!fromEnv(), model: MODEL, live: Boolean(process.env.OPENUI_LLM_API_BASE && process.env.OPENUI_LLM_API_KEY) });
 }
 
 const fail = (e: GenError) => Response.json({ error: e.message, code: e.code }, { status: e.status });

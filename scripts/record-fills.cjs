@@ -1,5 +1,5 @@
-// Records the generative fills of the gen looks in scripts/replays.json on the local GPU, so the hosted demo can
-// replay real results (labelled as recorded). For each look: play its recorded text-model reply (?replay=id, 0 model
+// Records the content edits (fills and removals) of the gen looks in scripts/replays.json on the local GPU, so the
+// hosted demo can replay real results (labelled as recorded) without running any model. For each look: play its recorded text-model reply (?replay=id, 0 model
 // calls), let every fill run on the local endpoint, make 4 versions of each, play the follow-ups, then save every
 // result to public/recorded/ (patch .webp, mask .png) and public/recorded/index.json.
 // Needs PLAYWRIGHT_MODULE, a dev server with DARKROOM_GEN_URL (scripts/gen-local.sh) and the browser models served
@@ -30,9 +30,10 @@ const settled = (page) =>
     await page.goto(`${url}/?replay=${look.id}&fresh`, { waitUntil: "load", timeout: 120000 });
     await page.waitForSelector(".rack-foot", { timeout: 120000 });
     await settled(page);
-    const fills = await page.evaluate(() => window.__darkroomGen.snapshot().layers.filter((l) => l.spec.kind === "fill" && l.status === "done").map((l) => ({ i: l.spec.i, seed: l.spec.seed })));
-    if (!fills.length) {
-      console.log(look.id, "no fills");
+    const layers = await page.evaluate(() => window.__darkroomGen.snapshot().layers.filter((l) => l.status === "done" && l.source === "local").map((l) => ({ i: l.spec.i, kind: l.spec.kind, seed: l.spec.seed })));
+    const fills = layers.filter((l) => l.kind === "fill");
+    if (!layers.length) {
+      console.log(look.id, "nothing made on the local GPU");
       await page.close();
       continue;
     }
@@ -45,6 +46,8 @@ const settled = (page) =>
       await page.waitForTimeout(1500);
       await settled(page);
     }
+    // the area chips each layer found, recorded with its result (the hosted demo doesn't scan)
+    const chips = await page.evaluate(() => window.__darkroomGen.snapshot().layers.map((l) => ({ kind: l.spec.kind, mask: l.spec.mask, chips: l.chips.map(({ id, word, area }) => ({ id, word, area })) })));
     const results = await page.evaluate(async () => {
       const enc = async (w, h, rgba, type) => {
         const c = new OffscreenCanvas(w, h);
@@ -64,7 +67,8 @@ const settled = (page) =>
       const file = `${look.id}-${r.spec.seed}-${require("crypto").createHash("sha1").update(`${r.spec.mask}|${r.spec.prompt}`).digest("hex").slice(0, 8)}`;
       fs.writeFileSync(`${OUT}/${file}.webp`, Buffer.from(r.patch));
       fs.writeFileSync(`${OUT}/${file}-mask.png`, Buffer.from(r.mask));
-      const entry = { sample: look.sample, mask: r.spec.mask, prompt: r.spec.prompt, seed: r.spec.seed, file, rect: r.rect, ms: r.ms };
+      const found = chips.find((c) => c.kind === r.spec.kind && c.mask === r.spec.mask)?.chips ?? [];
+      const entry = { sample: look.sample, kind: r.spec.kind, mask: r.spec.mask, prompt: r.spec.prompt, seed: r.spec.seed, file, rect: r.rect, ms: r.ms, ...(found.length ? { chips: found } : {}) };
       const at = index.findIndex((e) => e.file === file);
       if (at >= 0) index[at] = entry;
       else index.push(entry);

@@ -157,7 +157,7 @@ PLAYWRIGHT_MODULE=<path> DARKROOM_URL=<url> node scripts/e2e-gen.cjs
 PLAYWRIGHT_MODULE=<path> DARKROOM_URL=<url> node scripts/record-fills.cjs   # server with DARKROOM_GEN_URL
 ```
 
-**Live:** https://master.d1irw2e58xkecg.amplifyapp.com (Amplify, auto-builds from `master`; no GPU there, so live looks, masks and removal; fills on the samples are recorded, and a typed fill gets the look plus one line that fills need a local GPU).
+**Live:** https://master.d1irw2e58xkecg.amplifyapp.com (Amplify, auto-builds from `master`). Replay-only: recorded replies, fills and removals, no model runs there; live runs are local.
 
 **Film v3 (current)**
 

@@ -5,7 +5,7 @@
 
 import { type ComponentRenderProps, useStateField } from "@openuidev/react-lang";
 import { type CSSProperties, useState, useSyncExternalStore } from "react";
-import type { LayerState, Snapshot } from "@/gen/manager";
+import { type LayerState, replayOnly, type Snapshot } from "@/gen/manager";
 import { useHost } from "./host";
 
 type R = ComponentRenderProps<Record<string, any>>;
@@ -61,7 +61,9 @@ function Status({ layer }: { layer: LayerState }) {
 }
 
 export function GenLayerView({ props }: R) {
-  const { host, layer } = useLayer(props.value);
+  const { host, layer, snap } = useLayer(props.value);
+  // replay-only: the recorded prompt and versions; a new prompt or seed would need a live model
+  const fixed = replayOnly(snap.endpoint);
   const seed = useStateField<number>("seed", props.value);
   const prompt = useStateField<string>("prompt", props.prompt);
   const [draft, setDraft] = useState<string | null>(null);
@@ -90,12 +92,12 @@ export function GenLayerView({ props }: R) {
               setDraft(null);
             }}
           >
-            <input aria-label={`${label} prompt`} value={draft ?? String(prompt.value ?? "")} onChange={(e) => setDraft(e.target.value)} onBlur={(e) => e.currentTarget.form?.requestSubmit()} maxLength={300} />
+            <input aria-label={`${label} prompt`} readOnly={fixed} value={draft ?? String(prompt.value ?? "")} onChange={(e) => setDraft(e.target.value)} onBlur={(e) => e.currentTarget.form?.requestSubmit()} maxLength={300} />
           </form>
         ) : null}
         {layer ? <Status layer={layer} /> : <span className="gen-st">Waiting for the photo…</span>}
         <div className="gen-actions">
-          {kind === "fill" && (
+          {kind === "fill" && !fixed && (
             <button
               type="button"
               className="gen-btn"
@@ -109,7 +111,7 @@ export function GenLayerView({ props }: R) {
               Reroll
             </button>
           )}
-          {layer?.status === "needs-selection" && (
+          {layer?.status === "needs-selection" && !replayOnly(snap.endpoint) && (
             <button type="button" className="gen-btn" onClick={() => host.brush(layer.spec.i)}>
               Paint
             </button>
@@ -121,7 +123,9 @@ export function GenLayerView({ props }: R) {
 }
 
 export function MaskPickerView({ props }: R) {
-  const { host, g, layer } = useLayer(props.value);
+  const { host, g, layer, snap } = useLayer(props.value);
+  // the replay-only demo shows the recorded areas; picking or painting new ones needs a live model
+  const fixed = replayOnly(snap.endpoint);
   const field = useStateField<string>("mask", props.value);
   const style = useIndex();
   const label = String(props.label ?? "Area");
@@ -139,7 +143,7 @@ export function MaskPickerView({ props }: R) {
             type="button"
             className="mask-chip"
             aria-pressed={c.picked}
-            disabled={!g || layer?.brushed}
+            disabled={!g || layer?.brushed || fixed}
             onClick={() => {
               if (!g || !layer) return;
               g.pick(layer.spec.i, c.id);
@@ -150,7 +154,7 @@ export function MaskPickerView({ props }: R) {
             <span className="mask-area">{Math.max(1, Math.round(c.area * 100))}%</span>
           </button>
         ))}
-        {layer && (
+        {layer && !fixed && (
           <button type="button" className="mask-chip" data-brush onClick={() => host.brush(layer.spec.i)}>
             {layer.brushed ? "Edit selection" : "Paint"}
           </button>
@@ -263,7 +267,7 @@ export function ReplayNoteView() {
   const { snap } = useGen();
   const style = useIndex();
   const fills = snap.layers.filter((l) => l.spec.kind === "fill");
-  const recorded = fills.some((l) => l.source === "recorded");
+  const recorded = snap.layers.some((l) => l.source === "recorded");
   const needs = fills.some((l) => l.status === "needs-endpoint");
   if (needs)
     return (
@@ -285,17 +289,21 @@ export function ReplayNoteView() {
     );
   if (recorded)
     return (
-      <p className="where ctl" style={style} data-recorded>
-        <span className="where-dot" aria-hidden />
-        Recorded on a local GPU with FLUX.2 klein. Run it locally to fill your own photos.
-      </p>
+      <div className="where ctl" style={style} data-recorded>
+        <p>
+          <span className="where-dot" aria-hidden />
+          Recorded on a local GPU with FLUX.2 klein. Run it locally to edit your own photos.
+        </p>
+      </div>
     );
   if (fills.length)
     return (
-      <p className="where ctl" style={style}>
-        <span className="where-dot" aria-hidden />
-        {snap.endpoint?.local ? "Fills and removals run on your local GPU." : "Fills run on your local GPU. Removal runs in the browser."} Nothing is uploaded.
-      </p>
+      <div className="where ctl" style={style}>
+        <p>
+          <span className="where-dot" aria-hidden />
+          {snap.endpoint?.local ? "Fills and removals run on your local GPU." : "Fills run on your local GPU. Removal runs in the browser."} Nothing is uploaded.
+        </p>
+      </div>
     );
   // removals only: each layer's own status line already says "On your device · 0 uploads"
   return null;

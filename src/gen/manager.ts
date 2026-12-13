@@ -23,8 +23,10 @@ export type LayerState = {
   brushed: boolean;
   variations: { seed: number; thumb: string | null; status: Status }[];
 };
-/** is a local GPU endpoint connected to this server */
-export type Endpoint = { local: boolean; model: string };
+/** is a local GPU endpoint connected to this server, and a live text model */
+export type Endpoint = { local: boolean; model: string; live?: boolean };
+/** neither a live text model nor a GPU (the hosted demo): only recorded results, no model runs in the browser either */
+export const replayOnly = (e: Endpoint | null) => !!e && !e.local && !e.live;
 export type Snapshot = { layers: LayerState[]; endpoint: Endpoint | null; context: string; busy: boolean };
 
 type Deps = {
@@ -38,7 +40,7 @@ type Deps = {
 /** a finished result, with what made it (for recording sample fills) */
 type Done = Stored & { key: string; spec?: { kind: GenKind; mask: string; prompt: string; seed: number } };
 /** a fill recorded on a local GPU for a sample photo (public/recorded/) */
-export type Recorded = { sample: string; mask: string; prompt: string; seed: number; file: string; rect: Stored["rect"]; ms: number };
+export type Recorded = { sample: string; mask: string; prompt: string; seed: number; file: string; rect: Stored["rect"]; ms: number; kind?: GenKind; chips?: Omit<Chip, "picked">[] };
 
 export const MODEL_LABEL = "FLUX.2 klein 4B";
 
@@ -59,9 +61,9 @@ export async function fetchEndpoint(fetcher: typeof fetch = fetch): Promise<Endp
   try {
     const r = await fetcher("/api/gen");
     const j = r.ok ? ((await r.json()) as Partial<Endpoint>) : null;
-    return { local: !!j?.local, model: j?.model ?? MODEL_LABEL };
+    return { local: !!j?.local, model: j?.model ?? MODEL_LABEL, live: !!j?.live };
   } catch {
-    return { local: false, model: MODEL_LABEL };
+    return { local: false, model: MODEL_LABEL, live: false };
   }
 }
 
@@ -165,8 +167,10 @@ export class GenManager {
     this.queue = [];
     this.snap = { ...this.snap, context: "" };
     this.emit();
-    // if the word-mask model is already in this browser, describe the photo for the text model (on-device)
-    void this.v()
+    // if the word-mask model is already in this browser, describe the photo for the text model (on-device);
+    // never on the replay-only demo, where nothing runs a model
+    void this.endpoint()
+      .then((e) => (replayOnly(e) ? Promise.reject() : this.v()))
       .then((v) => v.cached())
       .then((c) => (c.clipseg ? this.scanContext() : null))
       .catch(() => {});
@@ -329,10 +333,26 @@ export class GenManager {
     return this.recorded.then((all) => all.filter((r) => r.sample === sample));
   }
 
+  private async recordingFor(spec: LayerSpec): Promise<Recorded | undefined> {
+    return (await this.recordings()).find((r) => (r.kind ?? "fill") === spec.kind && norm(r.mask) === norm(spec.mask) && norm(r.prompt) === norm(spec.prompt) && r.seed === spec.seed);
+  }
+
+  /** a recorded result's area chips: recorded with it, or (older fill recordings) one chip for its whole area */
+  private async recordedChips(spec: LayerSpec, d: Stored): Promise<Chip[]> {
+    const rec = await this.recordingFor(spec);
+    if (rec?.chips?.length) return rec.chips.map((c) => ({ ...c, picked: true }));
+    let on = 0;
+    for (const v of d.mask.data) on += v / 255;
+    const area = (on / (d.mask.w * d.mask.h)) * d.rect.w * d.rect.h;
+    return [{ id: "rec", word: parseMask(spec.mask).word || spec.mask, area, picked: true }];
+  }
+
   private async loadRecorded(spec: LayerSpec): Promise<Stored | null> {
     // ?fresh: run everything on the local GPU (scripts/record-fills.cjs re-records)
-    if (spec.kind !== "fill" || (typeof location !== "undefined" && new URLSearchParams(location.search).has("fresh"))) return null;
-    const hit = (await this.recordings()).find((r) => norm(r.mask) === norm(spec.mask) && norm(r.prompt) === norm(spec.prompt) && r.seed === spec.seed);
+    if (typeof location !== "undefined" && new URLSearchParams(location.search).has("fresh")) return null;
+    // recorded removals are for the replay-only demo; anywhere else a removal runs (in the browser or on the GPU)
+    if (spec.kind === "remove" && !replayOnly(await this.endpoint())) return null;
+    const hit = await this.recordingFor(spec);
     if (!hit) return null;
     const img = (url: string) => fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(url)))).then(fromBlob);
     const [patch, mask] = await Promise.all([img(`/recorded/${hit.file}.webp`), img(`/recorded/${hit.file}-mask.png`)]);
@@ -373,6 +393,10 @@ export class GenManager {
         const rec = !this.brushes.has(spec.i) && !this.picks.get(spec.i) ? await this.loadRecorded(spec).catch(() => null) : null;
         if (rec) done = { ...rec, key };
       }
+      if (!done && replayOnly(await this.endpoint())) {
+        this.patch(spec.i, { status: "needs-endpoint", progress: null, error: null });
+        return;
+      }
       if (!done) {
         const mask = await this.resolveMask(spec, base);
         if (gen !== this.gen) return;
@@ -412,6 +436,7 @@ export class GenManager {
       const scanned = this.scans.get(`${word}:${spec.kind === "remove" ? "fine" : "fill"}`);
       const picked = this.picks.get(spec.i);
       if (scanned && !this.state.get(spec.i)?.chips.length) this.patch(spec.i, { chips: scanned.blobs.map((b) => ({ id: b.id, word: b.word, area: b.area, picked: !picked || picked.has(b.id) })) });
+      else if (done.source === "recorded" && !this.state.get(spec.i)?.chips.length) this.patch(spec.i, { chips: await this.recordedChips(spec, done) });
       done.spec ??= { kind: spec.kind, mask: spec.mask, prompt: spec.prompt, seed: spec.seed };
       this.results.set(done.key, done);
       this.patch(spec.i, { status: "done", progress: null, source: done.source, ms: done.ms || Math.round(performance.now() - t0), thumb: await thumbOf(base, done) });
@@ -581,7 +606,7 @@ export class GenManager {
 
   pick(i: number, id: string) {
     const st = this.state.get(i);
-    if (!st) return;
+    if (!st || replayOnly(this.snap.endpoint)) return;
     const cur = this.picks.get(i) ?? new Set(st.chips.map((c) => c.id));
     const next = new Set(cur);
     if (next.has(id)) next.delete(id);
@@ -628,6 +653,11 @@ export class GenManager {
         if (!d && !this.picks.get(i) && !this.brushes.has(i)) {
           const rec = await this.loadRecorded(spec).catch(() => null);
           if (rec) d = { ...rec, key };
+        }
+        if (!d && replayOnly(await this.endpoint())) {
+          const now = this.state.get(i);
+          if (now) this.patch(i, { variations: now.variations.map((x) => (x.status === "waiting" ? { ...x, status: "needs-endpoint" as Status } : x)) });
+          return;
         }
         if (!d) {
           const mask = await this.resolveMask(spec, base);
