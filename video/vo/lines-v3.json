@@ -3,7 +3,9 @@
  "l2": "The model writes the interface, in Open U I Lang.",
  "l3": "Each line becomes a control as it streams in. A curve, a slider, a knob.",
  "l4": "Same photo. Three asks. Three different tools.",
- "l5": "Film grain gets knobs. Removal gets people chips and a brush. A new sky gets versions, painted on your own G P U.",
+ "l5": "Film grain gets a curve and knobs.",
+ "l5b": "Removal gets people chips and a brush.",
+ "l5c": "A new sky gets versions, painted on your own G P U.",
  "l6": "Ask for a control, and the model adds it to the rack.",
  "l7": "Save the look, and batch it. Zero model calls.",
  "l8": "Darkroom. Built with Open U I."

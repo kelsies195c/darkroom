@@ -542,7 +542,7 @@ const End: React.FC = () => {
 	);
 };
 // Live URL: a placeholder until the deployment exists.
-const TL_URL = (TL as {url?: string}).url ?? 'darkroom.example.app';
+const TL_URL = (TL as {url?: string}).url ?? 'master.d1irw2e58xkecg.amplifyapp.com';
 
 // ---------------------------------------------------------------- the film
 const between = (f: number, a: number, b: number) => f >= fr(a) - 2 && f <= fr(b) + 2;

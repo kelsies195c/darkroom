@@ -482,7 +482,7 @@ export const StoryV2: React.FC = () => {
 };
 
 // End card.
-const TL_URL = (TL as {url?: string}).url ?? 'darkroom.example.app';
+const TL_URL = (TL as {url?: string}).url ?? 'master.d1irw2e58xkecg.amplifyapp.com';
 const End: React.FC = () => {
 	const f = useCurrentFrame();
 	const [a, b] = TL.end.map(fr);

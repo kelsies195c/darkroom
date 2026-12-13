@@ -436,7 +436,8 @@ const End: React.FC = () => {
 					<span style={{width: 6, height: 6, borderRadius: 3, background: C.safe}} />
 					<span>The model writes the interface</span>
 				</div>
-				<div style={{marginTop: 34, ...blurInOut(f, a + 52, b + 30, {blur: 10})}}>
+				<div style={{marginTop: 34, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, ...blurInOut(f, a + 52, b + 30, {blur: 10})}}>
+					<span style={{fontFamily: BODY, fontWeight: 600, fontSize: 34, color: C.ink}}>master.d1irw2e58xkecg.amplifyapp.com</span>
 					<span style={{fontFamily: BODY, fontWeight: 500, fontSize: 28, color: C.ash}}>github.com/kelsies195c/darkroom</span>
 				</div>
 			</div>
@@ -446,7 +447,6 @@ const End: React.FC = () => {
 
 // ---------------------------------------------------------------- the film
 const between = (f: number, a: number, b: number) => f >= fr(a) - 2 && f <= fr(b) + 2;
-const asksCalls = (): [number, number][] => [[0, 0], [ft('prm', 3.19), 1], [ft('psky', 3.85), 2]];
 const vigShown = ft('follow', 11.3);
 export const StoryV3: React.FC = () => {
 	useFonts();
@@ -455,7 +455,7 @@ export const StoryV3: React.FC = () => {
 	return (
 		<AbsoluteFill style={{background: C.paper}}>
 			<Backdrop />
-			{between(f, 0, end('hook')) ? <Card name="hook" enter={0} exit={end('hook')} keys={[{at: 0, r: APP, k: 1.08}, {at: ft('hook', 6.3), dur: 1.0, r: [0, 56, 1440, 730], k: 1.15}]} /> : null}
+			{between(f, 0, end('hook')) ? <Card name="hook" enter={0} exit={end('hook')} keys={[{at: 0, r: [40, 40, 960, 640], k: 1.25}, {at: 0.85, dur: 0.7, r: APP, k: 1.08}, {at: ft('hook', 6.3), dur: 1.0, r: [0, 56, 1440, 730], k: 1.15}]} /> : null}
 			<Sentence span={TL.card1} lines={['The model writes', 'the *interface.']} />
 
 			<Card name="prog" enter={at('prog')} exit={end('prog')} cx={700} cy={590} keys={[{at: 0, r: RACK, k: SK}]} push={0}
@@ -466,9 +466,12 @@ export const StoryV3: React.FC = () => {
 			<Label text="The rack it renders, at the same moment" x={1660} y={470} w={360} a={at('ctl') + 0.3} b={end('ctl') - 0.1} align="left" size={34} />
 
 			<Sentence span={TL.card2} lines={['Same photo.', 'Three asks, *three *tools.']} size={120} />
-			<Panel name="p90" cx={370} label="“make it look like a 90s film photo”" rack={rackKeys(52)} />
-			<Panel name="prm" cx={960} label="“remove the tourists”" rack={rackKeys(52)} />
-			<Panel name="psky" cx={1550} label="“replace the sky with a sunset”" rack={rackKeys(52, [[ft('psky', 44.6), 236], [ft('psky', 85.6), 336]])} />
+			<Card name="p90" enter={at('p90')} exit={end('p90')} keys={[{at: 0, r: APP, k: 1.08}, {at: ft('p90', 2.7), dur: 0.9, r: [1048, 52, 392, 560], k: 1.5}]} />
+			<Card name="prm" enter={at('prm')} exit={end('prm')} keys={[{at: 0, r: APP, k: 1.08}, {at: ft('prm', 40.6), dur: 0.8, r: [1048, 52, 392, 560], k: 1.5}, {at: ft('prm', 42.9), dur: 0.7, r: [20, 60, 1020, 720], k: 1.18}]} />
+			<Card name="psky" enter={at('psky')} exit={end('psky')} keys={[{at: 0, r: APP, k: 1.08}, {at: ft('psky', 46.4), dur: 0.8, r: [1048, 200, 392, 520], k: 1.55}]} />
+			<Panel name="t90" cx={370} label="“make it look like a 90s film photo”" rack={rackKeys(52)} />
+			<Panel name="trm" cx={960} label="“remove the tourists”" rack={rackKeys(52)} />
+			<Panel name="tsky" cx={1550} label="“replace the sky with a sunset”" rack={rackKeys(336)} />
 
 			<Card name="follow" enter={at('follow')} exit={end('follow')} keys={[{at: 0, r: APP, k: 1.08}, {at: ft('follow', 8.4), dur: 1.0, r: [380, 52, 1060, 848], k: 1.06}]}
 				rings={[{at: vigShown + 0.2, until: end('follow') - 0.2, rect: [1200, 681, 90, 126], label: 'New control', dim: 0.25}]} />
@@ -477,19 +480,27 @@ export const StoryV3: React.FC = () => {
 
 			<Caption text="Ask for a look. Get the *controls for it." a={0.3} b={end('hook') - 0.1} />
 			<Caption text="Each line becomes a *control" a={at('prog') + 0.1} b={end('prog') - 0.05} />
-			<Caption text="Every request writes its *own *tool" a={at('p90') + 0.1} b={end('p90') - 0.05} />
+			<Caption text="“a 90s film photo”: a *curve and *grain *knobs" a={at('p90') + 0.1} b={end('p90') - 0.05} />
+			<Caption text="“remove the tourists”: *people *chips and a *brush" a={at('prm') + 0.1} b={end('prm') - 0.05} />
+			<Caption text="“a sunset sky”: an *area, *Reroll, *versions" a={at('psky') + 0.1} b={end('psky') - 0.05} />
+			<Caption text="Every request writes its *own *tool" a={at('t90') + 0.05} b={end('t90') - 0.05} />
 			<Caption text="“add a vignette I can control”: a *new *control" a={at('follow') + 0.1} b={end('follow') - 0.05} />
 			<Caption text="Save the look. Batch it: *0 *model *calls" a={at('batch') + 0.1} b={end('batch') - 0.05} />
 
 			<Calls a={0.5} b={end('hook') - 0.1} steps={ledger('hook')} note="live model" />
 			<Calls a={at('prog') + 0.2} b={end('prog') - 0.1} steps={[[0, 0]]} note="recorded reply" />
-			<Calls a={at('p90') + 0.2} b={end('p90') - 0.1} steps={asksCalls()} note="2 live asks, 1 replay" />
+			<Calls a={at('p90') + 0.2} b={end('p90') - 0.1} steps={[[0, 0]]} note="recorded reply" />
+			<Calls a={at('prm') + 0.2} b={end('prm') - 0.1} steps={ledger('prm')} note="live model" />
+			<Calls a={at('psky') + 0.2} b={end('psky') - 0.1} steps={ledger('psky')} note="live model" />
 			<Calls a={at('follow') + 0.2} b={end('follow') - 0.1} steps={ledger('follow')} note="live model" />
 			<Calls a={at('batch') + 0.2} b={end('batch') - 0.1} steps={ledger('batch')} note="saved look, 4 photos" />
 
 			<Tag text="Live model, real speed. The model wait is cut." a={0.4} b={end('hook')} dot={C.ok} />
 			<Tag text="One recorded model reply at its real timing: the Program tab and the Controls tab, two takes side by side" a={at('prog') + 0.2} b={end('prog')} />
-			<Tag text={`90s film: recorded reply. Removal and sky: live model, FLUX.2 klein on a local GPU, ${Math.round(cut('prm') + cut('psky'))} s of waiting cut`} a={at('p90') + 0.2} b={end('p90')} dot={C.sun} />
+			<Tag text="A recorded model reply; the knob is turned live" a={at('p90') + 0.2} b={end('p90')} />
+			<Tag text={`Live model. Removed by FLUX.2 klein on a local GPU, ${Math.round(cut('prm'))} s of waiting cut`} a={at('prm') + 0.2} b={end('prm')} dot={C.sun} />
+			<Tag text={`Live model. Filled by FLUX.2 klein on a local GPU, ${Math.round(cut('psky'))} s of waiting cut`} a={at('psky') + 0.2} b={end('psky')} dot={C.sun} />
+			<Tag text="The three takes, side by side" a={at('t90') + 0.1} b={end('t90')} />
 			<Tag text="Live model, real speed, no cuts" a={at('follow') + 0.2} b={end('follow')} dot={C.ok} />
 			<Tag text="Applied from the saved program and values, in the browser" a={at('batch') + 0.2} b={end('batch')} dot={C.ok} />
 		</AbsoluteFill>
