@@ -1,5 +1,30 @@
 # Demo film
 
+## Film v5: say the edit, get the editor
+
+`video/out/darkroom-demo-v5.mp4`: 62.0 s, 1920×1080, 30 fps, H.264 + AAC, voice Kokoro af_heart (`vo/lines-v5.json`), the same CC0 music bed (measured -16.0 LUFS integrated, true peak -1.4 dBFS). v1–v4 are untouched.
+
+v3's style (screen recordings, the code, a voice-over, the music bed) with a different story. v3 still read like a photo editor with AI features; v5 says one thing: you say the edit you want, and OpenUI builds an editor for that edit. The three asks come right after the opening, and each caption names the editor that was built for it. Then the three side by side, then how (the program and the rack it renders), then the follow-up that grows the editor a control, then batch.
+
+The takes are the v3 ones; nothing new was recorded. Nothing is sped up; cuts only skip model waits, GPU waits and develop flashes, and the source note says so. One still: in the side-by-side beat the removal take holds its last frame for 2.6 s (the take ends on the before/after wipe, which would show the tourists again), and the source note says that too. The MODEL CALLS counter comes from the recorder's ledger of POSTs to `/api/look`, as in v3.
+
+| Time | Beat | On screen | Source | Voice |
+|---|---|---|---|---|
+| 0.0–5.3 s | hook | The dark, orange indoor sample; "fix this dark, orange indoor shot" is typed; the rack (Indoor Warmth) streams in and the photo develops. Caption "Say the edit." Counter 0 → 1. | v2-hook, live model, wait and flash cut | (0.5 s) Tell Darkroom the edit you want. |
+| 5.3–8.6 s | card | "OpenUI builds an editor just for that edit." |  | (5.45 s) And Open U I builds an editor just for that edit. |
+| 8.6–13.6 s | ask 1 | The whole app, then a push in on the 90s Film rack; the Grain knob is turned. Caption "“90s film” → a film editor: curve, grain, fade". Counter 0. | v2-film, recorded reply, knob live | (9.2 s) Ask for nineties film, and you get a film editor. |
+| 13.6–20.6 s | ask 2 | "remove the tourists": push in on the person 1–4 chips, then the brush paints the people the word mask missed, then the before/after wipe. Caption "“remove the tourists” → a remover: people chips, a brush". Counter 1. | v3-remove, live model, FLUX.2 klein on a local GPU, waits cut | (14.1 s) Ask to remove the tourists, and you get a remover, with people chips and a brush. |
+| 20.6–28.7 s | ask 3 | "replace the sky with a sunset": the sunset lands, push in on the Generative fill card, Make 4 versions, the four versions. Caption "“sunset sky” → a sky picker: four versions". Counter 1. | v3-sky, live model, FLUX.2 klein on a local GPU, waits cut | (21.2 s) Ask for a sunset, and you get a sky picker, painted on your own G P U. |
+| 28.7–33.1 s | trio | The three takes side by side, each photo over the top of its rack, the ask above each. Caption "Three edits. Three editors. None existed before you asked." | the end of each take; the removal holds its last frame | (28.9 s) Three edits. Three editors. None of them existed before you asked. |
+| 33.1–43.5 s | how | Program tab (left) and Controls tab (right) as the same 90s film reply streams; three pairs ringed together: the Curve line and the Film curve, `$exposure` and the Exposure slider, the Temperature line and its slider. Caption "The model writes each editor in OpenUI Lang". Counter 0. | v3-prog + v3-ctl, one recorded reply at its real timing | (33.5 s) The model writes each editor in Open U I Lang. Every line becomes a control. |
+| 43.5–52.1 s | follow | "add a vignette I can control" under the 90s rack; the Vignette knob appears, ringed "New control", and is turned. Caption "Missing a control? Ask, and the editor grows one". Counter 0 → 1. | v3-follow, live model, real speed, no cuts | (43.9 s) Missing a control? Ask, and the editor grows one. |
+| 52.1–57.0 s | batch | Save look; Batch… renders 4 other samples with it. Caption "Save the look, reuse it: 0 model calls". Counter 0. | v2-film | (52.4 s) Save the look and reuse it. Zero model calls. |
+| 57.0–62.0 s | end | Darkroom, "Say the edit. Get the editor.", "Built with OpenUI", master.d1irw2e58xkecg.amplifyapp.com above github.com/kelsies195c/darkroom. |  | (57.5 s) Darkroom. Say the edit, get the editor. |
+
+Stills: `out/stills/v5-*.jpg`.
+
+Rebuild v5: `python3 -I timeline-v5.py`, voice (`FILM=v5 vo/make_vo.py <kokoro dir>`), then `FILM=v5 PART=150 RENDER_LOCK=<shared lock> ./render.sh` (`prep.py` honours a beat's `hold`; parts of 150 frames keep each Remotion process under a 3 GB cap).
+
 ## Film v4: problems first
 
 `video/out/darkroom-demo-v4.mp4`: 62.7 s, 1920×1080, 30 fps, H.264 + AAC, no voice, the same CC0 music ("Chill lofi inspired" by omfgdude) as the whole soundtrack (measured -13.9 LUFS integrated, true peak -1.4 dBFS). v1–v3 are untouched.
