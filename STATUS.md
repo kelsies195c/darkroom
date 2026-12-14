@@ -79,7 +79,7 @@ Film: see the last line of `video/FILM.md`.
 `amplify.yml` (AWS Amplify Hosting, Next.js SSR, caches only `.next/cache`). Environment variables to set in the
 console: `OPENUI_LLM_API_BASE`, `OPENUI_LLM_API_KEY`, `OPENUI_LLM_MODEL`; optional `DARKROOM_LIMIT_PER_IP_HOUR`
 (default 30) and `DARKROOM_LIMIT_PER_HOUR` (default 300). Without the model variables the site serves the 8
-recorded looks. The live URL in the README and the film's end card is a placeholder until then.
+recorded looks.
 
 ## Generative (branch)
 
@@ -157,7 +157,7 @@ PLAYWRIGHT_MODULE=<path> DARKROOM_URL=<url> node scripts/e2e-gen.cjs
 PLAYWRIGHT_MODULE=<path> DARKROOM_URL=<url> node scripts/record-fills.cjs   # server with DARKROOM_GEN_URL
 ```
 
-**Live:** https://master.d1irw2e58xkecg.amplifyapp.com (Amplify, auto-builds from `master`). Replay-only: recorded replies, fills and removals, no model runs there; live runs are local.
+**Live:** https://master.d1irw2e58xkecg.amplifyapp.com (Amplify, auto-builds from `master`). Live looks (10 per visitor per hour, 120 in total); no GPU there, so fills replay recordings and live fills are local. Checked 14 Dec: a non-sample photo got a live 12-control look in 12 s, one model call; the limit message shows on a 429.
 
 **Film v3 (current)**
 
@@ -196,7 +196,7 @@ PLAYWRIGHT_MODULE=<path> DARKROOM_URL=<url> node scripts/record-fills.cjs   # se
   - end card.
 - **Beat list and timings:** `video/FILM.md`. Stills: `video/out/stills/v2-*.jpg`. v1 is untouched.
 - **Rebuild:** `FILM=v2 RENDER_LOCK=<lock> ./render.sh`.
-- **Known in the film:** the end card's URL is the placeholder.
+- **Known in the film:** v2's end card shows a placeholder URL; v3 and later show the live one.
 
 **What you need to do**
 

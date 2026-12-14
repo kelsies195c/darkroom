@@ -108,8 +108,9 @@ holds that lock while it runs.
 
 ## The hosted demo
 
-The hosted demo has no GPU and no text model, so it is replay-only (`replayOnly` in `src/gen/manager.ts`: GET
-`/api/gen` says neither a GPU nor a live model is there):
+The hosted demo has a text model but no GPU, so it runs as the last case below, with `DARKROOM_LIMIT_PER_IP_HOUR=10`
+and `DARKROOM_LIMIT_PER_HOUR=120`. Without the model variables it is replay-only (`replayOnly` in
+`src/gen/manager.ts`: GET `/api/gen` says neither a GPU nor a live model is there):
 
 - **Nothing runs a model in the browser either.** No word-mask scan, no SAM, no MI-GAN: their files are never fetched.
 - **Fills and removals replay results recorded on a local GPU** with the same model, with the areas found then.
