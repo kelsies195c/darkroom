@@ -6,7 +6,7 @@
 
 For every beat in film/src/timeline.json: the segments [from, to, rate] of takes/<take>.mp4 (2 px per CSS px)
 (takes/<take>/master.mp4) are trimmed and joined, the beat's crop (CSS px) is cut and scaled to `px` pixels per CSS px, and written to
-film/public/clips/<beat>.mp4. Nothing is drawn on the footage and nothing is sped up (all rates are 1)."""
+film/public/clips/<beat>.mp4 (v5: an optional `hold` keeps the last frame still for that many seconds). Nothing is drawn on the footage and nothing is sped up (all rates are 1)."""
 import json
 import os
 import subprocess
@@ -31,10 +31,11 @@ for name, b in TL["beats"].items():
     segs = b["segs"]
     parts = "".join(f"[s{i}]trim=start={a}:end={e},setpts=(PTS-STARTPTS)/{r}[t{i}];" for i, (a, e, r) in enumerate(segs))
     graph = (f"[0:v]crop={w}:{h}:{x}:{y},scale={ow}:{oh}:flags=lanczos,split={len(segs)}" + "".join(f"[s{i}]" for i in range(len(segs))) + ";"
-             + parts + "".join(f"[t{i}]" for i in range(len(segs))) + f"concat=n={len(segs)}:v=1:a=0,fps=30[o]")
+             + parts + "".join(f"[t{i}]" for i in range(len(segs))) + f"concat=n={len(segs)}:v=1:a=0,fps=30"
+             + (f",tpad=stop_mode=clone:stop_duration={b['hold']}" if b.get("hold") else "") + "[o]")
     out = os.path.join(out_dir, f"{name}.mp4")
     subprocess.run(LIMIT + ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", os.path.join(src_dir, b["take"], "master.mp4"),
                             "-filter_complex", graph, "-map", "[o]", "-an", "-c:v", "libx264", "-preset", "medium",
                             "-crf", "13", "-g", "15", "-pix_fmt", "yuv420p", "-threads", "3", out], check=True)
     d = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out], capture_output=True, text=True).stdout.strip()
-    print(f"{name}: {ow}x{oh}, {d} s (planned {sum((e - a) / r for a, e, r in segs):.2f} s)")
+    print(f"{name}: {ow}x{oh}, {d} s (planned {sum((e - a) / r for a, e, r in segs) + b.get('hold', 0):.2f} s)")
