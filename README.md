@@ -2,7 +2,7 @@
 
 Ask for a look. Get the controls for it.
 
-**Try it live: [master.d1irw2e58xkecg.amplifyapp.com](https://master.d1irw2e58xkecg.amplifyapp.com)**. Ask for a look on your own photo there: the look model is live (10 looks per visitor per hour). There is no GPU there, so generative fill is local; the samples' fills replay recordings.
+**Try it live: [master.d1irw2e58xkecg.amplifyapp.com](https://master.d1irw2e58xkecg.amplifyapp.com)**. Demo film: [youtu.be/xpEHTInrUWg](https://youtu.be/xpEHTInrUWg). Ask for a look on your own photo there: the look model is live (10 looks per visitor per hour). There is no GPU there, so generative fill is local; the samples' fills replay recordings.
 
 Darkroom is a photo editor in the browser. Drop in a photo and ask for a look in plain words: "make it look like a
 90s film photo", "cinematic and moody, teal shadows", "fix this dark, orange indoor shot". The photo changes at once,
@@ -37,7 +37,7 @@ More than knobs:
 ## Try it
 
 - **Live:** https://master.d1irw2e58xkecg.amplifyapp.com (Amplify, builds from `master`). Live looks, 10 per visitor per hour; fills replay recordings.
-- **Demo film (61 s):** `video/out/darkroom-demo.mp4`, beat list in [`video/FILM.md`](video/FILM.md)
+- **Demo film (62 s):** https://youtu.be/xpEHTInrUWg, beat list in [`video/FILM.md`](video/FILM.md) (v5)
 - **Locally:**
 
   ```sh
